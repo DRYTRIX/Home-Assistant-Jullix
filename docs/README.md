@@ -13,6 +13,7 @@ Docs for the [Home Assistant Jullix integration](https://github.com/DRYTRIX/Home
 | [entities.md](entities.md) | Entity categories, naming patterns, option gating |
 | [automations.md](automations.md) | Services, `jullix_event`, example automations |
 | [troubleshooting.md](troubleshooting.md) | Token errors, missing entities, Energy Dashboard, Jullix-Direct |
+| [privacy.md](privacy.md) | Opt-in install census: what is sent and what is not |
 | [screenshots/README.md](screenshots/README.md) | UI capture guide for README images |
 
 ## Understand the integration

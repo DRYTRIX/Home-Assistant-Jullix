@@ -75,7 +75,8 @@
           "enable_events": "Fire Home Assistant events for charger, battery, and grid changes",
           "enable_adaptive_polling": "Poll faster while charging or high grid/battery activity",
           "enable_charger_session": "Charge session and suggestion sensors (extra API calls)",
-          "enable_session_history": "Store short session log in Home Assistant storage"
+          "enable_session_history": "Store short session log in Home Assistant storage",
+          "enable_census": "Share anonymous usage statistics"
         },
         "data_description": {
           "update_interval": "How often Home Assistant refreshes data from Jullix (30–300 seconds). Lower is more responsive; higher reduces load.",
@@ -88,7 +89,8 @@
           "enable_events": "Automation trigger type jullix_event with a type field (e.g. charger_started).",
           "enable_adaptive_polling": "Uses a 30s interval while active, otherwise your chosen interval.",
           "enable_charger_session": "Fetches installation charge sessions on extended polls.",
-          "enable_session_history": "Keeps the last 50 session records under config storage (optional)."
+          "enable_session_history": "Keeps the last 50 session records under config storage (optional).",
+          "enable_census": "Opt-in only. Sends an anonymous install ping (version, platform, enabled features, coarse site count). No tokens, hostnames, or installation IDs. Off by default."
         }
       }
     }

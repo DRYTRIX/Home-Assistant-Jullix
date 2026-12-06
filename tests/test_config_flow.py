@@ -29,6 +29,7 @@ from custom_components.jullix.const import (
     CONF_INSTALL_IDS,
     CONF_LOCAL_HOST,
     OPTION_ENABLE_ADAPTIVE_POLLING,
+    OPTION_ENABLE_CENSUS,
     OPTION_ENABLE_CHARGER_CONTROL,
     OPTION_ENABLE_CHARGER_SESSION,
     OPTION_ENABLE_COST,
@@ -339,6 +340,7 @@ async def test_step_local_skip_creates_entry_with_title():
     assert call_args["options"][OPTION_SCAN_INTERVAL] == 60
     assert call_args["options"][OPTION_ENABLE_INSIGHTS] is True
     assert call_args["options"][OPTION_ENABLE_EVENTS] is True
+    assert call_args["options"][OPTION_ENABLE_CENSUS] is False
 
 
 @pytest.mark.asyncio

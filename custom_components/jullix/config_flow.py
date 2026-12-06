@@ -31,6 +31,7 @@ from .const import (
     DEFAULT_SCAN_INTERVAL,
     DOMAIN,
     OPTION_ENABLE_ADAPTIVE_POLLING,
+    OPTION_ENABLE_CENSUS,
     OPTION_ENABLE_CHARGER_CONTROL,
     OPTION_ENABLE_CHARGER_SESSION,
     OPTION_ENABLE_COST,
@@ -149,6 +150,7 @@ def _default_options() -> dict[str, Any]:
         OPTION_ENABLE_ADAPTIVE_POLLING: False,
         OPTION_ENABLE_CHARGER_SESSION: True,
         OPTION_ENABLE_SESSION_HISTORY: False,
+        OPTION_ENABLE_CENSUS: False,
     }
 
 
@@ -515,6 +517,10 @@ class JullixOptionsFlowHandler(OptionsFlow):
                     vol.Required(
                         OPTION_ENABLE_SESSION_HISTORY,
                         default=options.get(OPTION_ENABLE_SESSION_HISTORY, False),
+                    ): bool,
+                    vol.Required(
+                        OPTION_ENABLE_CENSUS,
+                        default=options.get(OPTION_ENABLE_CENSUS, False),
                     ): bool,
                 }
             ),

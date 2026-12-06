@@ -74,6 +74,7 @@ Open **Configure** on the Jullix card to tune polling and features.
 | Poll faster while charging or high grid/battery activity | Off | ~30 s while active; otherwise your interval. |
 | Charge session and suggestion sensors (extra API calls) | On | Session helpers on extended polls. |
 | Store short session log in Home Assistant storage | Off | Last 50 session records in HA storage. |
+| Share anonymous usage statistics | Off | Opt-in install census ping (version, platform, enabled features). No tokens or site IDs. See [docs/privacy.md](docs/privacy.md). |
 
 ## Entities
 

@@ -73,6 +73,52 @@ OPTION_ENABLE_EVENTS = "enable_events"
 OPTION_ENABLE_ADAPTIVE_POLLING = "enable_adaptive_polling"
 OPTION_ENABLE_CHARGER_SESSION = "enable_charger_session"
 OPTION_ENABLE_SESSION_HISTORY = "enable_session_history"
+OPTION_ENABLE_CENSUS = "enable_census"
+
+# Install census (shared DryTrix receiver; same URL as TimeTracker)
+CENSUS_URL = "https://analytics.timetracker.drytrix.com"
+CENSUS_APP = "jullix"
+CENSUS_SCHEMA_VERSION = 3
+CENSUS_EVENTS = frozenset({"first_seen", "heartbeat", "upgraded", "goodbye"})
+CENSUS_FEATURES = (
+    "cost",
+    "statistics",
+    "charger_control",
+    "plug_control",
+    "insights",
+    "events",
+    "adaptive_polling",
+    "charger_session",
+    "session_history",
+)
+CENSUS_FEATURES_SET = frozenset(CENSUS_FEATURES)
+CENSUS_DIMS_KEYS = frozenset(
+    {
+        "site_count_bucket",
+        "use_local",
+        "ha_version",
+        "features",
+        "has_battery",
+        "has_charger",
+        "has_solar",
+    }
+)
+CENSUS_TOP_LEVEL_KEYS = frozenset(
+    {
+        "schema_version",
+        "app",
+        "install_id",
+        "event",
+        "app_version",
+        "install_method",
+        "platform",
+        "architecture",
+        "release_channel",
+        "locale",
+        "previous_version",
+        "dims",
+    }
+)
 
 # Aliases used by coordinator and __init__ (same option key).
 CONF_UPDATE_INTERVAL = OPTION_SCAN_INTERVAL

@@ -225,6 +225,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     _register_services(hass)
     meta["loaded_entries"] = int(meta.get("loaded_entries", 0)) + 1
 
+    from .census import async_sync_census
+
+    await async_sync_census(hass)
+
     return True
 
 
@@ -606,4 +610,7 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         meta = hass.data[DOMAIN].get("_meta", {})
         meta["loaded_entries"] = max(0, int(meta.get("loaded_entries", 0)) - 1)
         _unregister_services_if_last(hass)
+        from .census import async_unload_census_if_last
+
+        await async_unload_census_if_last(hass)
     return unload_ok
