@@ -115,6 +115,12 @@ if not _HA_AVAILABLE and "homeassistant" not in sys.modules:
     _ha_helpers_storage.Store = MagicMock()
     _ha_helpers.storage = _ha_helpers_storage
 
+    _ha_helpers_issue_registry = types.ModuleType("homeassistant.helpers.issue_registry")
+    _ha_helpers_issue_registry.IssueSeverity = MagicMock()
+    _ha_helpers_issue_registry.async_create_issue = MagicMock()
+    _ha_helpers_issue_registry.async_delete_issue = MagicMock()
+    _ha_helpers.issue_registry = _ha_helpers_issue_registry
+
     _ha_loader = types.ModuleType("homeassistant.loader")
     _ha_loader.async_get_integration = AsyncMock(
         return_value=SimpleNamespace(version="0.0.0")
@@ -184,6 +190,7 @@ if not _HA_AVAILABLE and "homeassistant" not in sys.modules:
     sys.modules["homeassistant.helpers.aiohttp_client"] = _ha_helpers_aiohttp_client
     sys.modules["homeassistant.helpers.event"] = _ha_helpers_event
     sys.modules["homeassistant.helpers.storage"] = _ha_helpers_storage
+    sys.modules["homeassistant.helpers.issue_registry"] = _ha_helpers_issue_registry
     sys.modules["homeassistant.loader"] = _ha_loader
     sys.modules["homeassistant.components.switch"] = ha_mock.components.switch
     sys.modules["homeassistant.components.number"] = ha_mock.components.number
