@@ -138,6 +138,18 @@ See also [Automations](automations.md) for `jullix_event` triggers.
 
 - New hardware discovered on a later poll should appear automatically within one refresh cycle (no manual reload required). If entities are still missing, reload the integration once.
 
+## Charger controls missing / `INVALID_MAC`
+
+- **Control entities** (charger switch, mode select, max-power number) are created only when the **cloud** charger list (`GET /api/v1/charger/installation/{id}/all`) returns non-virtual chargers. Local EMS sensors alone are not enough.
+- If Jullix-Direct shows the charger (SOC, state, occupied, …) but cloud controls never appear, the cloud API likely does not expose that unit as controllable. Some **Eneco-managed Alfen** chargers are portal-visible and locally readable but rejected by `PUT /api/v1/charger/{mac}/control` with **`INVALID_MAC`** for every MAC/device id tried.
+- The integration raises a **repair** (`cloud_charger_unavailable`) and a WARNING log when telemetry exists but the cloud list is empty. Enabling **Charger controls** cannot invent cloud registration.
+- `jullix.set_charger_control` normalizes MAC separators (colons/dashes) before calling the API. That does not fix `INVALID_MAC` when the charger is simply not in the cloud control registry.
+
+## Charge session sensors stay `unknown`
+
+- Session id / energy / cost estimate sensors use the **cloud** chargersession endpoint on the **extended** poll (not every refresh). They stay `unknown` when the API returns no active session, or when the charger is not represented in cloud session data (same Eneco/local-only situation as above).
+- Session **cost** estimate also needs **Cost and savings sensors** enabled so hourly tariff data is fetched.
+
 ## Services fail with “No Jullix configuration includes installation_id …”
 
 Services such as `jullix.set_charger_control` and `jullix.force_algorithm_command` require an **`installation_id`** that belongs to **this** Home Assistant setup. Use the UUID shown in the Jullix device or in **Developer Tools → States** on any `jullix` entity (entity naming includes the installation id). The integration validates the id against configured installations and raises **`ServiceValidationError`** if it does not match ([`__init__.py`](../custom_components/jullix/__init__.py)).

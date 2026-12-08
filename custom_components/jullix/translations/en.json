@@ -90,7 +90,7 @@
           "enable_adaptive_polling": "Uses a 30s interval while active, otherwise your chosen interval.",
           "enable_charger_session": "Fetches installation charge sessions on extended polls.",
           "enable_session_history": "Keeps the last 50 session records under config storage (optional).",
-          "enable_census": "Opt-in only. Sends an anonymous install ping (version, platform, enabled features, coarse site count). No tokens, hostnames, or installation IDs. Off by default."
+          "enable_census": "Sends an anonymous install ping (version, platform, enabled features, coarse site count). No tokens, hostnames, or installation IDs. On by default; turn off to opt out."
         }
       }
     }
@@ -290,6 +290,10 @@
     "local_unreachable": {
       "title": "Jullix-Direct local EMS unreachable",
       "description": "Local merge is enabled but the Jullix-Direct device could not be reached. Cloud data is still used."
+    },
+    "cloud_charger_unavailable": {
+      "title": "Charger not controllable via Jullix cloud",
+      "description": "Installation(s) {installations} report charger telemetry (local EMS and/or detail data) but the cloud charger list is empty. Switch, mode, and max-power controls are not created, and set_charger_control will fail with INVALID_MAC until Jullix exposes the charger on the cloud control API. Some Eneco-managed chargers are portal-visible but not cloud-controllable."
     }
   }
 }

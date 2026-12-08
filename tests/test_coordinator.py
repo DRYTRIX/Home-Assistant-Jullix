@@ -312,6 +312,39 @@ async def test_build_snapshot_with_cost_includes_cost_savings(
 
 @pytest.mark.asyncio
 @patch("homeassistant.helpers.frame.report_usage")
+async def test_build_snapshot_extended_assigns_chargersession_and_cost_hourly(
+    _mock_report, mock_hass, mock_api_for_fetch
+):
+    """Extended poll assigns chargersession_raw and cost_hourly_price onto the snapshot."""
+    session_payload = {
+        "sessions": [
+            {
+                "id": "sess-1",
+                "state": "charging",
+                "energy_kwh": 3.5,
+                "charger_mac": "aabbccddeeff",
+            }
+        ]
+    }
+    hourly_payload = {"prices": [{"hour": 0, "price": 0.12}]}
+    mock_api_for_fetch.get_chargersession_installation = AsyncMock(
+        return_value=session_payload
+    )
+    mock_api_for_fetch.get_cost_hourly_price = AsyncMock(return_value=hourly_payload)
+    coordinator = JullixDataUpdateCoordinator(
+        hass=mock_hass,
+        api_client=mock_api_for_fetch,
+        install_ids=["inst-1"],
+        enable_cost=True,
+        enable_charger_session=True,
+    )
+    result = await coordinator._build_snapshot_for_install("inst-1", extended=True)
+    assert result.chargersession_raw == session_payload
+    assert result.cost_hourly_price == hourly_payload
+
+
+@pytest.mark.asyncio
+@patch("homeassistant.helpers.frame.report_usage")
 async def test_build_snapshot_with_chargers_populates_charger_control(
     _mock_report, mock_hass, mock_api_for_fetch
 ):

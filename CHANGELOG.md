@@ -7,11 +7,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **Charge session sensors:** extended poll results for `chargersession` and hourly tariff are now assigned onto the installation snapshot (they were fetched but dropped).
+- **Charger/plug list parsing:** accept `{"data": ...}` envelopes and single-device objects from the cloud list endpoints.
+
+### Added
+
+- **Repair + warning** when local/detail charger telemetry exists but the cloud charger list is empty (no control entities; common for some Eneco-managed chargers). See [troubleshooting](docs/troubleshooting.md#charger-controls-missing--invalid_mac).
+- Clearer `set_charger_control` error when the API returns `INVALID_MAC`, plus MAC separator normalization for service calls.
+
+### Changed
+
+- **Install census** is on by default for new installs (opt-out). Existing entries that already disabled it stay off. See [docs/privacy.md](docs/privacy.md).
+
 ## [1.13.0] - 2026-12-06
 
 ### Added
 
-- **Install census (opt-in):** optional anonymous usage ping to the shared DryTrix census (`https://analytics.timetracker.drytrix.com`), same receiver as TimeTracker. Off by default under integration options. See [docs/privacy.md](docs/privacy.md).
+- **Install census:** anonymous usage ping to the shared DryTrix census (`https://analytics.timetracker.drytrix.com`), same receiver as TimeTracker. Configurable under integration options. See [docs/privacy.md](docs/privacy.md).
 
 ## [1.12.2] - 2026-11-11
 

@@ -56,6 +56,25 @@ async def test_get_chargers_returns_list(client):
 
 
 @pytest.mark.asyncio
+async def test_get_chargers_unwraps_data_envelope(client):
+    """Test get_chargers accepts {\"data\": [...]} and {\"data\": {\"chargers\": [...]}}."""
+    with patch.object(client, "_request", new_callable=AsyncMock) as req:
+        req.return_value = {"data": [{"id": "mac1", "name": "Charger 1"}]}
+        result = await client.get_chargers("install-1")
+        assert result == [{"id": "mac1", "name": "Charger 1"}]
+
+    with patch.object(client, "_request", new_callable=AsyncMock) as req:
+        req.return_value = {"data": {"chargers": [{"device_id": "aabbcc"}]}}
+        result = await client.get_chargers("install-1")
+        assert result == [{"device_id": "aabbcc"}]
+
+    with patch.object(client, "_request", new_callable=AsyncMock) as req:
+        req.return_value = {"data": {"id": "solo", "name": "Only"}}
+        result = await client.get_chargers("install-1")
+        assert result == [{"id": "solo", "name": "Only"}]
+
+
+@pytest.mark.asyncio
 async def test_set_charger_control_puts_payload(client):
     """Test set_charger_control sends PUT with correct path and payload."""
     with patch.object(client, "_request", new_callable=AsyncMock) as req:
@@ -153,6 +172,20 @@ async def test_get_plugs_returns_list(client):
         req.return_value = {"plugs": [{"id": "p1"}]}
         result = await client.get_plugs("inst-1")
         assert result == [{"id": "p1"}]
+
+
+@pytest.mark.asyncio
+async def test_get_plugs_unwraps_data_envelope(client):
+    """Test get_plugs accepts data envelopes like get_chargers."""
+    with patch.object(client, "_request", new_callable=AsyncMock) as req:
+        req.return_value = {"data": [{"id": "plug1"}]}
+        result = await client.get_plugs("inst-1")
+        assert result == [{"id": "plug1"}]
+
+    with patch.object(client, "_request", new_callable=AsyncMock) as req:
+        req.return_value = {"data": {"plugs": [{"mac": "pp"}]}}
+        result = await client.get_plugs("inst-1")
+        assert result == [{"mac": "pp"}]
 
 
 @pytest.mark.asyncio

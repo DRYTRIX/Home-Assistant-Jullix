@@ -75,6 +75,18 @@ def charger_mac_from_dict(ch: dict[str, Any], index: int) -> str:
     )
 
 
+def normalize_charger_mac(mac: str) -> str:
+    """Canonicalize a charger MAC / device id for cloud control API paths.
+
+    Lowercases and strips common separators so callers can pass either
+    ``d0:9f:d9:10:00:90`` or ``d09fd9100090``.
+    """
+    cleaned = str(mac).strip().lower()
+    for sep in (":", "-", "."):
+        cleaned = cleaned.replace(sep, "")
+    return cleaned or str(mac).strip()
+
+
 def charger_display_name(ch: dict[str, Any], index: int) -> str:
     """Human-readable charger name."""
     return str(

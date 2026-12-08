@@ -15,7 +15,7 @@ from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.typing import ConfigType
 
-from .api import JullixApiClient
+from .api import JullixApiClient, JullixApiError
 from .const import (
     CONF_API_TOKEN,
     CONF_INSTALL_IDS,
@@ -32,6 +32,7 @@ from .const import (
     OPTION_ENABLE_STATISTICS,
     OPTION_USE_LOCAL,
 )
+from .models.util import normalize_charger_mac
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -302,7 +303,7 @@ async def _handle_set_charger_control(hass: HomeAssistant, call: ServiceCall) ->
     """Handle set_charger_control service call."""
     installation_id = call.data["installation_id"]
     _validate_installation_id(hass, installation_id)
-    charger_mac = call.data["charger_mac"]
+    charger_mac = normalize_charger_mac(call.data["charger_mac"])
     enabled = call.data.get("enabled")
     mode = call.data.get("mode")
     max_power = call.data.get("max_power")
@@ -336,7 +337,18 @@ async def _handle_set_charger_control(hass: HomeAssistant, call: ServiceCall) ->
             continue
         api_client = data.get("api_client")
         if api_client:
-            await api_client.set_charger_control(charger_mac, payload)
+            try:
+                await api_client.set_charger_control(charger_mac, payload)
+            except JullixApiError as err:
+                if "INVALID_MAC" in str(err):
+                    raise HomeAssistantError(
+                        f"Jullix cloud rejected charger_mac {charger_mac!r} "
+                        "(INVALID_MAC). Use the cloud charger id from a Jullix "
+                        "charger device if present. Some Eneco-managed chargers "
+                        "appear in the portal / local EMS but are not controllable "
+                        "via the cloud API."
+                    ) from err
+                raise HomeAssistantError(f"Jullix charger control failed: {err}") from err
             coordinator = data.get("coordinator")
             if coordinator:
                 await coordinator.async_request_refresh()

@@ -53,7 +53,7 @@ async def test_set_charger_control_calls_api_and_refreshes(hass_with_jullix):
 
     await _handle_set_charger_control(hass_with_jullix, call)
 
-    api.set_charger_control.assert_called_once_with("AA:BB:CC", {"enabled": True})
+    api.set_charger_control.assert_called_once_with("aabbcc", {"enabled": True})
     coord.async_request_refresh.assert_called_once()
 
 
@@ -90,6 +90,30 @@ async def test_set_charger_control_unknown_installation_raises(hass_with_jullix)
     }
     with pytest.raises(ServiceValidationError, match="No Jullix configuration includes"):
         await _handle_set_charger_control(hass_with_jullix, call)
+
+
+@pytest.mark.asyncio
+async def test_set_charger_control_invalid_mac_raises_clear_error(hass_with_jullix):
+    """INVALID_MAC from the API becomes a clear HomeAssistantError."""
+    from homeassistant.exceptions import HomeAssistantError
+
+    from custom_components.jullix.api import JullixApiError
+
+    call = MagicMock()
+    call.data = {
+        "installation_id": "inst-1",
+        "charger_mac": "d0:9f:d9:10:00:90",
+        "enabled": True,
+    }
+    api = hass_with_jullix.data[DOMAIN]["entry-1"]["api_client"]
+    api.set_charger_control = AsyncMock(
+        side_effect=JullixApiError("API error 400: '{\"status\": \"INVALID_MAC\"}'")
+    )
+
+    with pytest.raises(HomeAssistantError, match="INVALID_MAC"):
+        await _handle_set_charger_control(hass_with_jullix, call)
+
+    api.set_charger_control.assert_called_once_with("d09fd9100090", {"enabled": True})
 
 
 @pytest.mark.asyncio
