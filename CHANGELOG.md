@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.14.0] - 2026-12-08
+
 ### Fixed
 
 - **Charge session sensors:** extended poll results for `chargersession` and hourly tariff are now assigned onto the installation snapshot (they were fetched but dropped).
