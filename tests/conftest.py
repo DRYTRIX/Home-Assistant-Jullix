@@ -6,6 +6,7 @@ import sys
 import types
 from datetime import datetime, timezone
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Generic, TypeVar
 from unittest.mock import AsyncMock, MagicMock
 
@@ -102,6 +103,23 @@ if not _HA_AVAILABLE and "homeassistant" not in sys.modules:
     _ha_helpers_frame.report_usage = MagicMock()
     _ha_helpers.frame = _ha_helpers_frame
 
+    _ha_helpers_aiohttp_client = types.ModuleType("homeassistant.helpers.aiohttp_client")
+    _ha_helpers_aiohttp_client.async_get_clientsession = MagicMock()
+    _ha_helpers.aiohttp_client = _ha_helpers_aiohttp_client
+
+    _ha_helpers_event = types.ModuleType("homeassistant.helpers.event")
+    _ha_helpers_event.async_track_time_interval = MagicMock()
+    _ha_helpers.event = _ha_helpers_event
+
+    _ha_helpers_storage = types.ModuleType("homeassistant.helpers.storage")
+    _ha_helpers_storage.Store = MagicMock()
+    _ha_helpers.storage = _ha_helpers_storage
+
+    _ha_loader = types.ModuleType("homeassistant.loader")
+    _ha_loader.async_get_integration = AsyncMock(
+        return_value=SimpleNamespace(version="0.0.0")
+    )
+
     _ha_update_coordinator = types.ModuleType("homeassistant.helpers.update_coordinator")
 
     _T_coordinator_data = TypeVar("_T_coordinator_data")
@@ -163,6 +181,10 @@ if not _HA_AVAILABLE and "homeassistant" not in sys.modules:
     sys.modules["homeassistant.helpers.update_coordinator"] = _ha_update_coordinator
     sys.modules["homeassistant.helpers.entity"] = _ha_helpers_entity
     sys.modules["homeassistant.helpers.frame"] = _ha_helpers_frame
+    sys.modules["homeassistant.helpers.aiohttp_client"] = _ha_helpers_aiohttp_client
+    sys.modules["homeassistant.helpers.event"] = _ha_helpers_event
+    sys.modules["homeassistant.helpers.storage"] = _ha_helpers_storage
+    sys.modules["homeassistant.loader"] = _ha_loader
     sys.modules["homeassistant.components.switch"] = ha_mock.components.switch
     sys.modules["homeassistant.components.number"] = ha_mock.components.number
     sys.modules["homeassistant.components.select"] = ha_mock.components.select
