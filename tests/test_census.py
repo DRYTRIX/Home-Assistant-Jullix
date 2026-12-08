@@ -1,4 +1,4 @@
-"""Tests for opt-in install census client (schema v3)."""
+"""Tests for install census client (schema v3; on by default, opt-out)."""
 
 from __future__ import annotations
 

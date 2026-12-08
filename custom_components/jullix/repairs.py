@@ -15,10 +15,16 @@ _LOGGER = logging.getLogger(__name__)
 ISSUE_AUTH = "auth_failed"
 ISSUE_API_FAILURE = "api_failure"
 ISSUE_LOCAL_UNREACHABLE = "local_unreachable"
+ISSUE_CLOUD_CHARGER_UNAVAILABLE = "cloud_charger_unavailable"
 
 PERSISTENT_ERROR_THRESHOLD = 3
 
-ALL_ISSUE_IDS = (ISSUE_AUTH, ISSUE_API_FAILURE, ISSUE_LOCAL_UNREACHABLE)
+ALL_ISSUE_IDS = (
+    ISSUE_AUTH,
+    ISSUE_API_FAILURE,
+    ISSUE_LOCAL_UNREACHABLE,
+    ISSUE_CLOUD_CHARGER_UNAVAILABLE,
+)
 
 
 def _issue_id(entry_id: str, kind: str) -> str:
@@ -45,6 +51,7 @@ class JullixRepairsManager:
         install_errors: dict[str, Exception],
         use_local: bool,
         local_merge_failed: bool,
+        cloud_charger_missing: list[str] | None = None,
     ) -> None:
         """Sync repair issues with the latest coordinator state."""
         auth_errors = {
@@ -132,6 +139,26 @@ class JullixRepairsManager:
             self._consecutive_local_failures = 0
             ir.async_delete_issue(
                 self._hass, DOMAIN, _issue_id(self._entry_id, ISSUE_LOCAL_UNREACHABLE)
+            )
+
+        missing = [iid for iid in (cloud_charger_missing or []) if iid]
+        if missing:
+            ir.async_create_issue(
+                self._hass,
+                DOMAIN,
+                _issue_id(self._entry_id, ISSUE_CLOUD_CHARGER_UNAVAILABLE),
+                is_fixable=False,
+                severity=ir.IssueSeverity.WARNING,
+                translation_key=ISSUE_CLOUD_CHARGER_UNAVAILABLE,
+                translation_placeholders={
+                    "installations": ", ".join(sorted(missing)),
+                },
+            )
+        else:
+            ir.async_delete_issue(
+                self._hass,
+                DOMAIN,
+                _issue_id(self._entry_id, ISSUE_CLOUD_CHARGER_UNAVAILABLE),
             )
 
 

@@ -43,12 +43,17 @@ def parse_chargers_list(data: Any) -> tuple[ChargerDevice, ...]:
     """
     out: list[ChargerDevice] = []
     try:
-        if isinstance(data, list):
-            items = data
-        elif isinstance(data, dict) and "chargers" in data:
-            items = data["chargers"]
+        payload = unwrap_data(data)
+        if isinstance(payload, list):
+            items = payload
+        elif isinstance(payload, dict) and "chargers" in payload:
+            items = payload["chargers"]
             if not isinstance(items, list):
                 items = []
+        elif isinstance(payload, dict) and any(
+            k in payload for k in ("id", "device_id", "mac", "mac_address")
+        ):
+            items = [payload]
         else:
             items = []
         for i, ch in enumerate(items):

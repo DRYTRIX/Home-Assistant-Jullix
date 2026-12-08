@@ -68,6 +68,28 @@ def _is_retryable_api_message(message: str) -> bool:
     return "API error 5" in message or "API error 429" in message
 
 
+def _unwrap_list_payload(data: Any) -> Any:
+    """Unwrap a top-level {\"data\": ...} envelope when present."""
+    if isinstance(data, dict) and "data" in data:
+        return data.get("data", data)
+    return data
+
+
+def _normalize_device_list(data: Any, list_key: str) -> list[dict[str, Any]]:
+    """Normalize charger/plug list responses (bare list, keyed list, or data envelope)."""
+    payload = _unwrap_list_payload(data)
+    if isinstance(payload, list):
+        return [item for item in payload if isinstance(item, dict)]
+    if isinstance(payload, dict):
+        nested = payload.get(list_key)
+        if isinstance(nested, list):
+            return [item for item in nested if isinstance(item, dict)]
+        # Single device object
+        if any(k in payload for k in ("id", "device_id", "mac", "mac_address")):
+            return [payload]
+    return []
+
+
 class JullixApiClient:
     """Client for the Jullix Platform API."""
 
@@ -214,11 +236,7 @@ class JullixApiClient:
         """Fetch all chargers for an installation."""
         path = API_PATH_CHARGERS.format(install_id=install_id)
         data = await self._request("GET", path, optional_get=True)
-        if isinstance(data, list):
-            return data
-        if isinstance(data, dict) and "chargers" in data:
-            return data["chargers"]
-        return []
+        return _normalize_device_list(data, "chargers")
 
     async def get_charger_status(self, mac: str) -> dict[str, Any]:
         """Fetch charger status by MAC."""
@@ -239,11 +257,7 @@ class JullixApiClient:
         """Fetch all plugs for an installation."""
         path = API_PATH_PLUGS.format(install_id=install_id)
         data = await self._request("GET", path, optional_get=True)
-        if isinstance(data, list):
-            return data
-        if isinstance(data, dict) and "plugs" in data:
-            return data["plugs"]
-        return []
+        return _normalize_device_list(data, "plugs")
 
     async def set_plug_control(self, mac: str, payload: dict[str, Any]) -> dict[str, Any]:
         """Send control command to plug."""

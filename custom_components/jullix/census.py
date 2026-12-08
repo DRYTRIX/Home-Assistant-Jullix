@@ -1,4 +1,4 @@
-"""Opt-in anonymous install census client (schema 3).
+"""Anonymous install census client (schema 3; on by default, opt-out).
 
 Posts a fixed privacy-safe JSON payload to the shared DryTrix census receiver
 (same URL as TimeTracker). Nothing is sent unless the user enables the option.

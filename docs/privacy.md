@@ -1,6 +1,6 @@
 # Privacy and install census
 
-Jullix can optionally share an **anonymous install census** so maintainers can see rough active-install counts, version mix, and which features people enable. Sharing is **off by default** and only runs when you turn on **Share anonymous usage statistics** in the integration options.
+Jullix can optionally share an **anonymous install census** so maintainers can see rough active-install counts, version mix, and which features people enable. Sharing is **on by default**; turn off **Share anonymous usage statistics** in the integration options to opt out.
 
 ## Endpoint
 

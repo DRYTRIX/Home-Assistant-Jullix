@@ -232,11 +232,13 @@ class JullixDataUpdateCoordinator(DataUpdateCoordinator[dict[str, JullixInstalla
                         )
                     )
 
+        cloud_charger_missing = self._installs_missing_cloud_chargers(result)
         if self._repairs:
             self._repairs.async_update(
                 install_errors=dict(self.last_installation_errors),
                 use_local=bool(self._use_local),
                 local_merge_failed=self._local_merge_failed,
+                cloud_charger_missing=cloud_charger_missing,
             )
 
         if self.entity_discovery:
@@ -244,6 +246,31 @@ class JullixDataUpdateCoordinator(DataUpdateCoordinator[dict[str, JullixInstalla
                 self.entity_discovery.async_process_snapshot(iid, snap)
 
         return result
+
+    def _installs_missing_cloud_chargers(
+        self,
+        result: dict[str, JullixInstallationSnapshot],
+    ) -> list[str]:
+        """Installations with local/detail charger data but no cloud-controllable chargers."""
+        missing: list[str] = []
+        for install_id, snap in result.items():
+            if snap.chargers:
+                continue
+            has_local = snap.local_ems.has_charger_data()
+            has_detail = bool(snap.charger_detail_rows)
+            if not (has_local or has_detail):
+                continue
+            missing.append(install_id)
+            _LOGGER.warning(
+                "Installation %s has charger telemetry (local=%s detail_rows=%s) "
+                "but the cloud charger list is empty; charger control entities "
+                "and set_charger_control will not work until Jullix exposes the "
+                "charger on /api/v1/charger/installation/{id}/all",
+                install_id,
+                has_local,
+                len(snap.charger_detail_rows),
+            )
+        return missing
 
     def _apply_adaptive_update_interval(
         self,
@@ -508,6 +535,10 @@ class JullixDataUpdateCoordinator(DataUpdateCoordinator[dict[str, JullixInstalla
                     algorithm_usage = res
                 elif key == "algorithm_pvpredict":
                     algorithm_pvpredict = res
+                elif key == "chargersession":
+                    chargersession_raw = res
+                elif key == "cost_hourly":
+                    cost_hourly = res
 
             chargers_for_ext = parse_chargers_list(chargers_raw) if chargers_raw else []
             if chargers_for_ext:

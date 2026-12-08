@@ -340,7 +340,7 @@ async def test_step_local_skip_creates_entry_with_title():
     assert call_args["options"][OPTION_SCAN_INTERVAL] == 60
     assert call_args["options"][OPTION_ENABLE_INSIGHTS] is True
     assert call_args["options"][OPTION_ENABLE_EVENTS] is True
-    assert call_args["options"][OPTION_ENABLE_CENSUS] is False
+    assert call_args["options"][OPTION_ENABLE_CENSUS] is True
 
 
 @pytest.mark.asyncio

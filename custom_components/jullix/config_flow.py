@@ -150,7 +150,7 @@ def _default_options() -> dict[str, Any]:
         OPTION_ENABLE_ADAPTIVE_POLLING: False,
         OPTION_ENABLE_CHARGER_SESSION: True,
         OPTION_ENABLE_SESSION_HISTORY: False,
-        OPTION_ENABLE_CENSUS: False,
+        OPTION_ENABLE_CENSUS: True,
     }
 
 
@@ -520,7 +520,7 @@ class JullixOptionsFlowHandler(OptionsFlow):
                     ): bool,
                     vol.Required(
                         OPTION_ENABLE_CENSUS,
-                        default=options.get(OPTION_ENABLE_CENSUS, False),
+                        default=options.get(OPTION_ENABLE_CENSUS, True),
                     ): bool,
                 }
             ),
