@@ -1,0 +1,563 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Se connecter à Jullix",
+        "description": "Saisissez votre jeton API depuis Mijn Jullix → Profiel → API-tokens. Nous le vérifierons et afficherons vos installations.",
+        "data": {
+          "api_token": "Jeton API"
+        },
+        "data_description": {
+          "api_token": "Collez le JWT du portail Jullix (traitez-le comme un mot de passe)."
+        }
+      },
+      "validate_token": {
+        "title": "Vérification de votre compte"
+      },
+      "installations": {
+        "title": "Sélectionner une ou plusieurs installations",
+        "description": "{count} installation(s) trouvée(s). Choisissez-en au moins une à ajouter à Home Assistant.",
+        "data": {
+          "install_ids": "Installations"
+        },
+        "data_description": {
+          "install_ids": "Vous pouvez sélectionner plusieurs sites si votre compte en compte plus d'un."
+        }
+      },
+      "local": {
+        "title": "Jullix-Direct (facultatif)",
+        "description": "Si vous avez un appareil Jullix sur votre réseau local, vous pouvez l'ajouter pour des mises à jour plus rapides, fusionnées avec les données du cloud. Laissez le champ vide pour ignorer cette étape ; le cloud seul fonctionne très bien.",
+        "data": {
+          "local_host": "Nom d'hôte local ou adresse IP"
+        },
+        "data_description": {
+          "local_host": "Exemple : jullix.local ou 192.168.1.50. Vide = pas de connexion locale."
+        }
+      },
+      "reauth": {
+        "title": "Mettre à jour le jeton API",
+        "description": "Votre jeton API Jullix est invalide ou expiré. Créez un nouveau jeton dans Mijn Jullix → Profiel → API-tokens et collez-le ci-dessous.",
+        "data": {
+          "api_token": "Nouveau jeton API"
+        }
+      }
+    },
+    "progress": {
+      "validate_token": "Connexion à Jullix et chargement de vos installations…"
+    },
+    "error": {
+      "invalid_token": "Saisissez votre jeton API.",
+      "invalid_auth": "Le jeton API a été refusé. Créez un nouveau jeton dans Mijn Jullix → Profiel → API-tokens.",
+      "cannot_connect": "Impossible de joindre Jullix. Vérifiez votre connexion internet et réessayez.",
+      "no_installations": "Ce compte n'a pas encore d'installation dans Jullix.",
+      "no_installations_selected": "Sélectionnez au moins une installation pour continuer.",
+      "local_connection_failed": "Impossible de joindre l'appareil Jullix local. Vérifiez le nom d'hôte ou l'adresse IP et que l'appareil est sur votre réseau."
+    },
+    "abort": {
+      "already_configured": "Ce compte Jullix est déjà configuré.",
+      "reauth_successful": "Jeton API mis à jour. L'intégration va être rechargée.",
+      "not_jullix": "L'appareil découvert ne semble pas être un système Jullix."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Options Jullix",
+        "description": "Réglez la fréquence de mise à jour et les fonctions qui créent des entités. Désactiver des options réduit le nombre d'entités et un peu l'utilisation de l'API.",
+        "data": {
+          "update_interval": "Intervalle d'actualisation (secondes)",
+          "enable_cost": "Capteurs de coûts et d'économies",
+          "enable_statistics": "Capteurs de statistiques d'énergie (jour / mois / année)",
+          "enable_charger_control": "Commandes de la borne (interrupteur, mode, puissance max.)",
+          "enable_plug_control": "Commandes des prises intelligentes",
+          "use_local": "Fusionner les données locales Jullix-Direct si configurées",
+          "enable_insights": "Capteurs d'analyse énergétique (autoconsommation, usage solaire, part du réseau)",
+          "enable_events": "Déclencher des événements Home Assistant pour la borne, la batterie et le réseau",
+          "enable_adaptive_polling": "Actualiser plus vite pendant la charge ou en cas de forte activité réseau/batterie",
+          "enable_charger_session": "Capteurs de session et de conseil de charge (appels API supplémentaires)",
+          "enable_session_history": "Conserver un court journal des sessions dans Home Assistant",
+          "enable_census": "Partager des statistiques d'utilisation anonymes"
+        },
+        "data_description": {
+          "update_interval": "Fréquence à laquelle Home Assistant récupère les données de Jullix (30–300 secondes). Plus bas = plus réactif ; plus haut = moins de charge.",
+          "enable_cost": "Ajoute des capteurs d'économies et de coûts en EUR (si disponibles dans votre compte).",
+          "enable_statistics": "Ajoute les statistiques d'énergie si elles sont activées dans votre compte Jullix. Plus d'entités et plus de données par mise à jour.",
+          "enable_charger_control": "Rend les bornes pilotables. Toute personne ayant accès à Home Assistant peut démarrer ou arrêter la charge ; désactivez l'option si vous ne le souhaitez pas.",
+          "enable_plug_control": "Rend les prises intelligentes pilotables. Désactivez l'option si elles ne doivent pas être commandées depuis Home Assistant.",
+          "use_local": "Si un hôte local a été défini lors de la configuration, fusionne les données en direct de votre appareil Jullix-Direct avec celles du cloud pour la première installation. L'appareil local doit être joignable.",
+          "enable_insights": "Estimations instantanées en % à partir des puissances (différent de l'autoconsommation mesurée en kWh).",
+          "enable_events": "Déclencheur d'automatisation jullix_event avec un champ type (p. ex. charger_started).",
+          "enable_adaptive_polling": "Utilise un intervalle de 30 s en cas d'activité, sinon l'intervalle choisi.",
+          "enable_charger_session": "Récupère les sessions de charge de l'installation lors des actualisations étendues.",
+          "enable_session_history": "Conserve les 50 dernières sessions dans le stockage de configuration (facultatif).",
+          "enable_census": "Envoie un signal anonyme (version, plateforme, fonctions actives, nombre approximatif de sites). Aucun jeton, nom d'hôte ou ID d'installation. Activé par défaut ; désactivez pour ne pas participer."
+        }
+      }
+    }
+  },
+  "services": {
+    "set_charger_control": {
+      "name": "Piloter la borne de recharge",
+      "description": "Démarre ou arrête la charge, ou modifie le mode de charge et ses réglages pour une borne.",
+      "fields": {
+        "installation_id": {
+          "name": "ID de l'installation",
+          "description": "L'ID de l'installation Jullix (comme dans l'application ou le portail Jullix)."
+        },
+        "charger_mac": {
+          "name": "MAC de la borne",
+          "description": "Identifiant de la borne (MAC ou ID affiché dans Jullix)."
+        },
+        "enabled": {
+          "name": "Activé",
+          "description": "Désactivé arrête la charge. Activé la démarre dans le mode indiqué, ou dans le dernier mode utilisé."
+        },
+        "mode": {
+          "name": "Mode",
+          "description": "Mode de charge : eco, turbo, max ou block."
+        },
+        "max_power": {
+          "name": "Puissance maximale",
+          "description": "Puissance de charge en kW (1,4–22). Utilisée uniquement en mode max."
+        },
+        "energy_to_charge": {
+          "name": "Énergie à charger",
+          "description": "Énergie à charger en kWh. Obligatoire en mode block."
+        },
+        "car_id": {
+          "name": "ID du véhicule",
+          "description": "Véhicule auquel attribuer la session. Par défaut, le véhicule déjà sélectionné."
+        }
+      }
+    },
+    "run_algorithm_hourly": {
+      "name": "Lancer l'optimisation horaire",
+      "description": "Déclenche l'algorithme d'optimisation horaire de Jullix pour une installation.",
+      "fields": {
+        "installation_id": {
+          "name": "ID de l'installation",
+          "description": "L'ID de l'installation Jullix."
+        }
+      }
+    },
+    "assign_chargersession": {
+      "name": "Attribuer une session de charge",
+      "description": "Attribue un véhicule à une session de charge.",
+      "fields": {
+        "installation_id": {
+          "name": "ID de l'installation",
+          "description": "L'ID de l'installation Jullix."
+        },
+        "session_id": {
+          "name": "ID de la session",
+          "description": "La session de charge à attribuer."
+        },
+        "charger_mac": {
+          "name": "MAC de la borne",
+          "description": "N'est plus utilisé : la borne est déduite de la session."
+        },
+        "car_id": {
+          "name": "ID du véhicule",
+          "description": "ID du véhicule qui a été chargé."
+        }
+      }
+    },
+    "force_algorithm_command": {
+      "name": "Forcer une commande de l'algorithme",
+      "description": "Remplace le pilotage automatique sur la passerelle Jullix. Jullix ne l'autorise que pour les administrateurs.",
+      "fields": {
+        "installation_id": {
+          "name": "ID de l'installation",
+          "description": "L'ID de l'installation Jullix."
+        },
+        "command": {
+          "name": "Commande",
+          "description": "Nom de la commande personnalisée. Nécessite une valeur de commande."
+        },
+        "command_value": {
+          "name": "Valeur de la commande",
+          "description": "Valeur de la commande personnalisée."
+        },
+        "inverter_power": {
+          "name": "Puissance de l'onduleur",
+          "description": "Réglage manuel de la puissance de l'onduleur."
+        },
+        "curtail_power": {
+          "name": "Puissance de bridage",
+          "description": "Réglage manuel de la puissance de bridage."
+        },
+        "charger_current": {
+          "name": "Courant de charge",
+          "description": "Réglage manuel du courant de charge en A."
+        },
+        "charger_three_phase": {
+          "name": "Charge triphasée",
+          "description": "Réglage manuel de la charge triphasée."
+        }
+      }
+    },
+    "update_tariff": {
+      "name": "Mettre à jour le tarif",
+      "description": "N'est plus pris en charge : échoue toujours avec une explication. Gérez les tarifs dans le portail Jullix.",
+      "fields": {
+        "installation_id": {
+          "name": "ID de l'installation",
+          "description": "L'ID de l'installation Jullix."
+        },
+        "tariff": {
+          "name": "Tarif",
+          "description": "N'est plus utilisé."
+        }
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "summary_grid_import": {
+        "name": "Prélèvement réseau"
+      },
+      "summary_solar_production": {
+        "name": "Production solaire"
+      },
+      "summary_home_consumption": {
+        "name": "Consommation de la maison"
+      },
+      "summary_battery_power": {
+        "name": "Puissance de la batterie"
+      },
+      "summary_car_power": {
+        "name": "Puissance de charge du véhicule"
+      },
+      "summary_plug_power": {
+        "name": "Puissance des prises intelligentes"
+      },
+      "summary_heatpump_power": {
+        "name": "Puissance de la pompe à chaleur"
+      },
+      "ems_mode": {
+        "name": "Mode EMS",
+        "state": {
+          "optimizer": "Optimiseur",
+          "idle": "Inactif",
+          "balancing": "Équilibrage",
+          "peak_shaving": "Écrêtage des pointes",
+          "force_charge": "Charge forcée de la batterie",
+          "ev_charging": "Charge du véhicule",
+          "ev_charging_block": "Charge du véhicule (bloc)",
+          "optimizer_imbalance": "Optimiseur (déséquilibre)"
+        }
+      },
+      "optimizer_mode": {
+        "name": "Mode de l'optimiseur",
+        "state": {
+          "balancing": "Équilibrage",
+          "export_only": "Injection uniquement",
+          "discharge": "Décharge",
+          "charge": "Charge",
+          "curtailment": "Bridage",
+          "peak_shaving": "Écrêtage des pointes",
+          "no_export": "Pas d'injection",
+          "charge_no_export": "Charge (pas d'injection)",
+          "import_only": "Prélèvement uniquement",
+          "no_charge_no_export": "Pas d'injection (sans charge)",
+          "charge_import_only": "Charge (prélèvement uniquement)"
+        }
+      },
+      "captar_monthly_peak": {
+        "name": "Pointe mensuelle"
+      },
+      "gas": {
+        "name": "Gaz"
+      },
+      "water": {
+        "name": "Eau"
+      },
+      "plug_mode": {
+        "name": "Mode de fonctionnement",
+        "state": {
+          "monitoring": "Surveillance",
+          "eco": "Éco",
+          "boiler": "Chauffe-eau",
+          "smart": "Intelligent",
+          "dynamic": "Dynamique"
+        }
+      },
+      "detail_solar_power": {
+        "name": "Puissance solaire"
+      },
+      "solar_production_energy": {
+        "name": "Énergie solaire produite"
+      },
+      "detail_home_power": {
+        "name": "Puissance consommée"
+      },
+      "grid_power": {
+        "name": "Puissance réseau"
+      },
+      "grid_energy_import": {
+        "name": "Énergie prélevée du réseau"
+      },
+      "grid_energy_export": {
+        "name": "Énergie injectée dans le réseau"
+      },
+      "capacity_tariff": {
+        "name": "Tarif capacitaire"
+      },
+      "battery_state_of_charge": {
+        "name": "État de charge"
+      },
+      "battery_power": {
+        "name": "Puissance"
+      },
+      "battery_energy_charged": {
+        "name": "Énergie chargée"
+      },
+      "battery_energy_discharged": {
+        "name": "Énergie déchargée"
+      },
+      "battery_voltage": {
+        "name": "Tension"
+      },
+      "local_grid_power_in": {
+        "name": "Puissance prélevée"
+      },
+      "local_grid_power_out": {
+        "name": "Puissance injectée"
+      },
+      "local_net_power": {
+        "name": "Puissance nette"
+      },
+      "local_energy_import_t1": {
+        "name": "Énergie prélevée T1"
+      },
+      "local_energy_import_t2": {
+        "name": "Énergie prélevée T2"
+      },
+      "local_energy_export_t1": {
+        "name": "Énergie injectée T1"
+      },
+      "local_energy_export_t2": {
+        "name": "Énergie injectée T2"
+      },
+      "local_voltage_l1": {
+        "name": "Tension L1"
+      },
+      "local_voltage_l2": {
+        "name": "Tension L2"
+      },
+      "local_voltage_l3": {
+        "name": "Tension L3"
+      },
+      "local_water_usage": {
+        "name": "Consommation d'eau"
+      },
+      "local_ev_battery_soc": {
+        "name": "État de charge du véhicule"
+      },
+      "local_ev_charger_temperature": {
+        "name": "Température de la borne"
+      },
+      "local_ev_max_current": {
+        "name": "Courant de charge maximal"
+      },
+      "local_charger_state": {
+        "name": "État de la borne"
+      },
+      "charger_power": {
+        "name": "Puissance"
+      },
+      "charger_status": {
+        "name": "Statut"
+      },
+      "charger_energy_today": {
+        "name": "Énergie aujourd'hui"
+      },
+      "charger_energy_total": {
+        "name": "Énergie totale"
+      },
+      "charger_events": {
+        "name": "Événements du jour"
+      },
+      "algorithm_settings": {
+        "name": "Réglages de l'optimiseur"
+      },
+      "algorithm_results": {
+        "name": "Résultats d'optimisation"
+      },
+      "algorithm_usage": {
+        "name": "Modèle de consommation"
+      },
+      "algorithm_pvpredict": {
+        "name": "Prévision solaire"
+      },
+      "plug_power": {
+        "name": "Puissance"
+      },
+      "plug_energy": {
+        "name": "Énergie"
+      },
+      "plug_energy_today": {
+        "name": "Énergie des prises aujourd'hui"
+      },
+      "statistics_energy_daily": {
+        "name": "Énergie journalière"
+      },
+      "statistics_energy_monthly": {
+        "name": "Énergie mensuelle"
+      },
+      "statistics_energy_yearly": {
+        "name": "Énergie annuelle"
+      },
+      "weather_alarm": {
+        "name": "Alerte météo"
+      },
+      "tariff": {
+        "name": "Tarif"
+      },
+      "optimization": {
+        "name": "Optimisation"
+      },
+      "weather_forecast": {
+        "name": "Météo"
+      },
+      "cost_savings": {
+        "name": "Économies"
+      },
+      "cost_total_line": {
+        "name": "Coût total"
+      },
+      "cost_total_cost_line": {
+        "name": "Coût total"
+      },
+      "cost_month_total": {
+        "name": "Coût de ce mois"
+      },
+      "connection_health": {
+        "name": "État de la connexion"
+      },
+      "api_latency": {
+        "name": "Latence de l'API"
+      },
+      "last_successful_update": {
+        "name": "Dernière mise à jour réussie"
+      },
+      "insight_self_consumption": {
+        "name": "Autoconsommation"
+      },
+      "insight_solar_utilization": {
+        "name": "Utilisation solaire"
+      },
+      "insight_grid_dependency": {
+        "name": "Dépendance au réseau"
+      },
+      "statistics_energy_7d": {
+        "name": "Énergie des 7 derniers jours"
+      },
+      "recommended_charge_time": {
+        "name": "Heure de charge conseillée"
+      },
+      "cheap_energy_window": {
+        "name": "Période bon marché"
+      },
+      "current_hour_price": {
+        "name": "Prix de l'heure en cours"
+      },
+      "charger_session_id": {
+        "name": "Session de charge active"
+      },
+      "charger_session_energy": {
+        "name": "Énergie de la session"
+      },
+      "charger_session_cost_estimate": {
+        "name": "Coût estimé de la session"
+      },
+      "charging_suggestion": {
+        "name": "Conseil de charge"
+      },
+      "last_session_energy": {
+        "name": "Énergie de la dernière session"
+      },
+      "last_session_id": {
+        "name": "ID de la dernière session"
+      }
+    },
+    "binary_sensor": {
+      "peak_tariff": {
+        "name": "Tarif de pointe"
+      },
+      "local_ev_charger_occupied": {
+        "name": "Borne occupée"
+      },
+      "local_ev_three_phase_active": {
+        "name": "Charge triphasée active"
+      },
+      "local_battery_fault": {
+        "name": "Défaut de la batterie"
+      },
+      "local_solar_fault": {
+        "name": "Défaut de l'installation solaire"
+      }
+    },
+    "switch": {
+      "charger_charging": {
+        "name": "Charge"
+      },
+      "plug_switch": {
+        "name": "Interrupteur"
+      }
+    },
+    "number": {
+      "charger_max_power": {
+        "name": "Puissance maximale"
+      },
+      "charger_energy_to_charge": {
+        "name": "Énergie à charger"
+      }
+    },
+    "select": {
+      "charger_mode": {
+        "name": "Mode",
+        "state": {
+          "eco": "Éco",
+          "turbo": "Turbo",
+          "max": "Max",
+          "block": "Bloc"
+        }
+      },
+      "charger_car": {
+        "name": "Véhicule"
+      },
+      "plug_operation": {
+        "name": "Commande",
+        "state": {
+          "auto": "Automatique",
+          "on": "Marche forcée",
+          "off": "Arrêt forcé"
+        }
+      }
+    },
+    "button": {
+      "run_algorithm_hourly": {
+        "name": "Lancer l'optimisation horaire"
+      }
+    }
+  },
+  "issues": {
+    "auth_failed": {
+      "title": "Jeton API Jullix invalide ou expiré",
+      "description": "Échec de l'authentification pour l'installation ou les installations : {installations}. Mettez à jour votre jeton API pour rétablir les données du cloud."
+    },
+    "api_failure": {
+      "title": "Échec des mises à jour de l'API Jullix",
+      "description": "Échecs répétés de mise à jour pour l'installation ou les installations : {installations}. L'intégration affiche les dernières données valides connues."
+    },
+    "local_unreachable": {
+      "title": "EMS local Jullix-Direct injoignable",
+      "description": "La fusion locale est activée, mais l'appareil Jullix-Direct est injoignable. Les données du cloud restent utilisées."
+    },
+    "cloud_charger_unavailable": {
+      "title": "Borne non pilotable via le cloud Jullix",
+      "description": "L'installation ou les installations {installations} transmettent des données de borne (EMS local et/ou données détaillées), mais la liste des bornes du cloud est vide. Les commandes (interrupteur, mode, puissance maximale) ne sont pas créées et set_charger_control échouera avec INVALID_MAC tant que Jullix n'expose pas la borne dans l'API cloud. Certaines bornes gérées par Eneco sont visibles dans le portail mais non pilotables via le cloud."
+    }
+  }
+}

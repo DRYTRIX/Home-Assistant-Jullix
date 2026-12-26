@@ -249,6 +249,7 @@ def documented_setup(hass_and_entry):
         )
     }
     data["coordinator"].charger_prefs = {}
+    data["coordinator"].charger_prefs_store = MagicMock(async_save=AsyncMock())
     data["coordinator"].async_request_refresh = AsyncMock()
     data["api_client"].set_charger_control = AsyncMock()
     data["api_client"].set_plug_control = AsyncMock()
@@ -302,6 +303,7 @@ async def test_charger_controls(documented_setup):
     await numbers["charger_c1_max_power"].async_set_native_value(7.4)
     await selects["charger_c1_car"].async_select_option("A")
     send.assert_not_called()
+    assert data["coordinator"].charger_prefs_store.async_save.await_count == 3
 
     await selects["charger_c1_mode"].async_select_option("block")
     assert send.call_args.args == (

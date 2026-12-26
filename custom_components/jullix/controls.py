@@ -49,6 +49,13 @@ def charger_prefs(coordinator: Any, mac: str) -> ChargerPrefs:
     return store.setdefault(normalize_charger_mac(mac), ChargerPrefs())
 
 
+async def async_save_charger_prefs(coordinator: Any) -> None:
+    """Persist the preferences of all chargers."""
+    store = getattr(coordinator, "charger_prefs_store", None)
+    if store is not None:
+        await store.async_save(coordinator.charger_prefs)
+
+
 def _normalize_mode(value: Any) -> str | None:
     if isinstance(value, bool) or value is None:
         return None
@@ -109,8 +116,10 @@ def charger_state(snap: JullixInstallationSnapshot | None, mac: str) -> ChargerS
         raw = next(
             (c.raw for c in snap.chargers if normalize_charger_mac(c.mac) == want), {}
         )
-        status = _by_mac(snap.charger_status_by_mac, want, "charger")
-        ctrl = _by_mac(snap.charger_control, want, "control")
+        status = _as_dict(
+            unwrap_key(_by_mac(snap.charger_status_by_mac, want), "charger")
+        )
+        ctrl = _as_dict(unwrap_key(_by_mac(snap.charger_control, want), "control"))
         row = next(
             (
                 r
@@ -153,11 +162,8 @@ def charger_state(snap: JullixInstallationSnapshot | None, mac: str) -> ChargerS
     )
 
 
-def _by_mac(source: dict[str, Any], want: str, envelope: str) -> dict[str, Any]:
-    for key, payload in source.items():
-        if normalize_charger_mac(key) == want:
-            return _as_dict(unwrap_key(payload, envelope))
-    return {}
+def _by_mac(source: dict[str, Any], want: str) -> Any:
+    return next((v for k, v in source.items() if normalize_charger_mac(k) == want), None)
 
 
 def resume_mode(state: ChargerState, prefs: ChargerPrefs) -> str:
@@ -229,8 +235,12 @@ async def async_set_charger_mode(
     **overrides: Any,
 ) -> None:
     """Start charging in a mode (None = resume) or stop with ``invalid``."""
-    state = charger_state(coordinator.data.get(install_id), mac)
+    snap = coordinator.data.get(install_id)
+    state = charger_state(snap, mac)
     prefs = charger_prefs(coordinator, mac)
+    cars = _by_mac(snap.charger_cars_by_mac, normalize_charger_mac(mac)) if snap else None
+    if cars and prefs.car_id not in {str(car["id"]) for car in cars}:
+        prefs.car_id = None  # The remembered car is no longer linked to this charger.
     target = mode or resume_mode(state, prefs)
     payload = build_charger_control(state, prefs, target, **overrides)
     await async_write(api_client.set_charger_control(mac, payload))
@@ -240,6 +250,7 @@ async def async_set_charger_mode(
     else:
         prefs.mode = target
         prefs.car_id = None  # The API knows the car now; follow later changes there.
+    await async_save_charger_prefs(coordinator)
     await coordinator.async_request_refresh()
 
 

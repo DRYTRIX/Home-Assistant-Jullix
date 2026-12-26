@@ -12,7 +12,12 @@ from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .const import DOMAIN, OPTION_ENABLE_CHARGER_CONTROL
-from .controls import async_set_charger_mode, charger_prefs, charger_state
+from .controls import (
+    async_save_charger_prefs,
+    async_set_charger_mode,
+    charger_prefs,
+    charger_state,
+)
 from .coordinator import JullixDataUpdateCoordinator
 from .device_helpers import device_info_charger
 from .models import JullixInstallationSnapshot
@@ -75,14 +80,9 @@ def _number_entities(
             model=str(model) if model is not None else None,
             hass=coordinator.hass,
         )
-        for cls, suffix, name, translation_key in (
-            (JullixChargerMaxPowerNumber, "max_power", "Max power", "charger_max_power"),
-            (
-                JullixChargerEnergyNumber,
-                "energy_to_charge",
-                "Energy to charge",
-                "charger_energy_to_charge",
-            ),
+        for cls, suffix, translation_key in (
+            (JullixChargerMaxPowerNumber, "max_power", "charger_max_power"),
+            (JullixChargerEnergyNumber, "energy_to_charge", "charger_energy_to_charge"),
         ):
             entities.append(
                 cls(
@@ -91,7 +91,6 @@ def _number_entities(
                     install_id=install_id,
                     charger_mac=ch.mac,
                     unique_id=f"{install_id}_charger_{ch.mac}_{suffix}",
-                    name=name,
                     device_info=device_info,
                     translation_key=translation_key,
                 )
@@ -117,7 +116,6 @@ class JullixChargerNumber(CoordinatorEntity[JullixDataUpdateCoordinator], Number
         install_id: str,
         charger_mac: str,
         unique_id: str,
-        name: str,
         *,
         device_info: DeviceInfo,
         translation_key: str,
@@ -128,7 +126,6 @@ class JullixChargerNumber(CoordinatorEntity[JullixDataUpdateCoordinator], Number
         self._install_id = install_id
         self._charger_mac = charger_mac
         self._attr_unique_id = f"{DOMAIN}_{unique_id}"
-        self._attr_name = name
         self._attr_translation_key = translation_key
         self._attr_device_info = device_info
         self._update_from_snapshot()
@@ -157,6 +154,7 @@ class JullixChargerNumber(CoordinatorEntity[JullixDataUpdateCoordinator], Number
     async def async_set_native_value(self, value: float) -> None:
         """Store the value and apply it when its mode is running."""
         setattr(charger_prefs(self.coordinator, self._charger_mac), self._field, value)
+        await async_save_charger_prefs(self.coordinator)
         state = charger_state(
             get_installation_snapshot(self.coordinator, self._install_id),
             self._charger_mac,

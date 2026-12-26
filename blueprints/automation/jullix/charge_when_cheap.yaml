@@ -1,0 +1,87 @@
+blueprint:
+  name: Jullix charge when electricity is cheap
+  description: >-
+    Start charging when the electricity price drops below a limit and stop when it
+    rises above it again. Charging also starts when a car is plugged in while the
+    price is already low. Requires the "Cost and savings sensors" option.
+  domain: automation
+  source_url: https://github.com/DRYTRIX/Home-Assistant-Jullix/blob/main/blueprints/automation/jullix/charge_when_cheap.yaml
+  input:
+    charger_switch:
+      name: Charging switch
+      description: The "Charging" switch of the charger. It starts the last used mode.
+      selector:
+        entity:
+          filter:
+            - integration: jullix
+              domain: switch
+    charger_status:
+      name: Charger status
+      description: The "Status" sensor of the same charger.
+      selector:
+        entity:
+          filter:
+            - integration: jullix
+              domain: sensor
+    price_sensor:
+      name: Electricity price
+      description: The "Current hour price" sensor.
+      selector:
+        entity:
+          filter:
+            - integration: jullix
+              domain: sensor
+    max_price:
+      name: Price limit
+      description: Charge while the price is below this amount.
+      default: 0.1
+      selector:
+        number:
+          min: -1
+          max: 2
+          step: 0.001
+          mode: box
+          unit_of_measurement: EUR/kWh
+
+mode: single
+
+triggers:
+  - trigger: numeric_state
+    entity_id: !input price_sensor
+    below: !input max_price
+    id: start
+  - trigger: state
+    entity_id: !input charger_status
+    from: disconnected
+    to: plugged_in
+    id: start
+  - trigger: numeric_state
+    entity_id: !input price_sensor
+    above: !input max_price
+    id: stop
+
+actions:
+  - choose:
+      - conditions:
+          - condition: trigger
+            id: start
+          - condition: numeric_state
+            entity_id: !input price_sensor
+            below: !input max_price
+          - condition: state
+            entity_id: !input charger_status
+            state: plugged_in
+        sequence:
+          - action: switch.turn_on
+            target:
+              entity_id: !input charger_switch
+      - conditions:
+          - condition: trigger
+            id: stop
+          - condition: state
+            entity_id: !input charger_switch
+            state: "on"
+        sequence:
+          - action: switch.turn_off
+            target:
+              entity_id: !input charger_switch

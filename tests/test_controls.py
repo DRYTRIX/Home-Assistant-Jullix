@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from types import SimpleNamespace
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 from homeassistant.exceptions import HomeAssistantError
@@ -151,3 +151,36 @@ def test_plug_operation():
     assert plug_operation_options("monitoring") == ["off", "on"]
     assert plug_operation_options("boiler") == ["auto", "on"]
     assert plug_operation_options("eco") == ["auto", "on", "off"]
+
+
+async def test_preferences_survive_a_restart():
+    from custom_components.jullix.charger_prefs_store import ChargerPrefsStore
+
+    disk = {}
+    backend = MagicMock(
+        async_save=AsyncMock(side_effect=disk.update), async_load=AsyncMock(return_value=disk)
+    )
+    with patch("custom_components.jullix.charger_prefs_store.Store", return_value=backend):
+        store = ChargerPrefsStore(MagicMock(), "entry")
+        prefs = {MAC: ChargerPrefs(mode="max", max_power=7.4, car_id="3")}
+        await store.async_save(prefs)
+        disk[MAC]["from_a_newer_version"] = 1
+        assert await store.async_load() == prefs
+
+
+async def test_remembered_car_that_is_unlinked_is_not_sent():
+    snap = build_installation_snapshot(
+        RawInstallFetches(
+            chargers_response=[{"id": MAC}],
+            charger_control_by_mac={MAC: {"control": {"mode": "eco", "car": {"id": 2}}}},
+            charger_cars_by_mac={MAC: {"cars": [{"id": 2, "name": "B"}]}},
+        )
+    )
+    coordinator = SimpleNamespace(
+        data={"i": snap},
+        charger_prefs={MAC: ChargerPrefs(car_id="9")},
+        async_request_refresh=AsyncMock(),
+    )
+    api = SimpleNamespace(set_charger_control=AsyncMock())
+    await async_set_charger_mode(coordinator, api, "i", MAC, "turbo")
+    assert api.set_charger_control.call_args.args[1]["car_id"] == "2"

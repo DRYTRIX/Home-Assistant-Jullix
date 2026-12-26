@@ -19,12 +19,17 @@ Compared with the Jullix wiki and Platform API; control requests and several res
 - Changing **Max power** while the charger is off no longer tries to start eco charging.
 - **Weather alarm** no longer counts an empty alert list as an alarm.
 - Response parsing for charger status, energy and events, plug energy, savings, monthly total, hourly prices, tariff, charge sessions, installation name, submeters, and cloud grid import/export totals.
+- A stalled savings request no longer holds up the other sensors.
+- **Current hour price** no longer uses the device class `monetary`, which does not allow its state class.
 - Energy totals update on every refresh again instead of only on extended polls.
 
 ### Added
 
 - **Entities:** charger car select, energy to charge (block mode), plug operation select (automatic / forced on / forced off), EMS mode, optimizer mode, monthly peak, gas, water, car / smart plug / heat pump power, and plug working mode.
 - `set_charger_control`: `energy_to_charge` and `car_id`.
+- **Dutch and French** translations of entities, settings and services.
+- **Blueprints:** charge when electricity is cheap, monthly peak warning, and run a device on solar surplus.
+- Charger choices (last mode, max power, energy to charge, car) survive a restart.
 - `force_algorithm_command`: `command_value`, `inverter_power`, `curtail_power`, `charger_current`, and `charger_three_phase`.
 
 ### Changed
@@ -32,6 +37,7 @@ Compared with the Jullix wiki and Platform API; control requests and several res
 - `assign_chargersession` requires `car_id`. `charger_mac` is still accepted but not sent.
 - `set_charger_control` with only `max_power`, `energy_to_charge` or `car_id` fails when the charger is not charging. Add a mode, or `enabled: true`.
 - `force_algorithm_command`: `command` requires `command_value`.
+- Entity names follow the language set in Home Assistant. Entity IDs of existing entities do not change.
 - Cost sensors use the unit EUR and state class `total`.
 
 ### Removed

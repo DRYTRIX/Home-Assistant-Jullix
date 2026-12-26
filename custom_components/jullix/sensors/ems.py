@@ -11,51 +11,16 @@ from ..controls import plug_sources
 from ..coordinator import JullixDataUpdateCoordinator
 from ..device_helpers import device_info_grid, device_info_plug, device_info_system
 from ..models import JullixInstallationSnapshot
-from ..models.util import power_value_to_watts, safe_int
+from ..models.ems import (
+    CURTAILMENT_MODES,
+    EMS_MODES,
+    OPTIMIZER_MODES,
+    captar_peak_watts,
+    optimizer_mode_number,
+)
 from .base import JullixSensor, get_installation_snapshot
 
-# `mode` in the power summary -> state.
-EMS_MODES = {
-    "algo": "optimizer",
-    "idle": "idle",
-    "balancing": "balancing",
-    "peakshaving": "peak_shaving",
-    "force_charge": "force_charge",
-    "ev_charging": "ev_charging",
-    "ev_charging_block": "ev_charging_block",
-    "algo_dyn_imbalance": "optimizer_imbalance",
-}
-
-# https://wiki.jullix.be/doku.php?id=nl:optimizer:monitoring:schedule
-OPTIMIZER_MODES = {
-    0: "balancing",
-    1: "export_only",
-    2: "discharge",
-    3: "charge",
-    4: "curtailment",
-    5: "curtailment",
-    6: "curtailment",
-    7: "peak_shaving",
-    10: "no_export",
-    11: "charge_no_export",
-    12: "import_only",
-    13: "no_charge_no_export",
-    14: "charge_import_only",
-}
-# Listed by the algorithm/mode endpoint as the modes that limit PV production.
-_CURTAILMENT_MODES = {4, 5, 6, 10, 12, 13, 14}
-
 PLUG_MODES = ["monitoring", "eco", "boiler", "smart", "dynamic"]
-
-
-def _captar_peak_watts(snap: JullixInstallationSnapshot) -> float | None:
-    data = snap.captar_summary
-    return power_value_to_watts(data.get("captar_max")) if isinstance(data, dict) else None
-
-
-def _optimizer_mode_number(snap: JullixInstallationSnapshot) -> int | None:
-    data = snap.algorithm_mode
-    return safe_int(data.get("mode")) if isinstance(data, dict) else None
 
 
 def create_ems_entities(
@@ -76,14 +41,14 @@ def create_ems_entities(
             system,
         ),
         (
-            _optimizer_mode_number(snap) is not None,
+            optimizer_mode_number(snap) is not None,
             JullixOptimizerModeSensor,
             "optimizer_mode",
             "Optimizer mode",
             system,
         ),
         (
-            _captar_peak_watts(snap) is not None,
+            captar_peak_watts(snap) is not None,
             JullixMonthlyPeakSensor,
             "captar_monthly_peak",
             "Monthly peak",
@@ -169,7 +134,7 @@ class JullixOptimizerModeSensor(JullixSensor):
 
     def _update_from_snapshot(self) -> None:
         snap = get_installation_snapshot(self.coordinator, self._install_id)
-        number = _optimizer_mode_number(snap)
+        number = optimizer_mode_number(snap)
         if number is None:
             self._attr_native_value = None
             self._attr_extra_state_attributes = {}
@@ -177,7 +142,7 @@ class JullixOptimizerModeSensor(JullixSensor):
         self._attr_native_value = OPTIMIZER_MODES.get(number)
         self._attr_extra_state_attributes = {
             "mode_number": number,
-            "curtailment": number in _CURTAILMENT_MODES,
+            "curtailment": number in CURTAILMENT_MODES,
             "interval_start": snap.algorithm_mode.get("interval_start"),
             "interval_minutes": snap.algorithm_mode.get("interval_minutes"),
         }
@@ -193,7 +158,7 @@ class JullixMonthlyPeakSensor(JullixSensor):
 
     def _update_from_snapshot(self) -> None:
         snap = get_installation_snapshot(self.coordinator, self._install_id)
-        self._attr_native_value = _captar_peak_watts(snap)
+        self._attr_native_value = captar_peak_watts(snap)
         data = snap.captar_summary
         self._attr_extra_state_attributes = (
             {"peak_time": data.get("captar_max_time")} if isinstance(data, dict) else {}

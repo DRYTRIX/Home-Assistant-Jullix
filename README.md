@@ -91,7 +91,7 @@ Full entity list and option gating: [docs/entities.md](docs/entities.md).
 
 Five services in the `jullix` domain (`set_charger_control`, `run_algorithm_hourly`, `force_algorithm_command`, `assign_chargersession`, `update_tariff`). Field definitions: [`services.yaml`](custom_components/jullix/services.yaml).
 
-Events, example automations, and blueprints: [docs/automations.md](docs/automations.md).
+Entity names and settings are translated to Dutch and French. Events, example automations, and blueprints: [docs/automations.md](docs/automations.md).
 
 ## Energy dashboard
 

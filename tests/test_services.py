@@ -25,6 +25,7 @@ def hass_with_jullix():
     coord.async_request_refresh = AsyncMock()
     coord.data = {}
     coord.charger_prefs = {}
+    coord.charger_prefs_store = None
     hass.data = {
         DOMAIN: {
             "entry-1": {

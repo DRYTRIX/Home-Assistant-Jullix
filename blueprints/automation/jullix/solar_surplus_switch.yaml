@@ -1,0 +1,77 @@
+blueprint:
+  name: Jullix run a device on solar surplus
+  description: >-
+    Turn a switch on while you export solar power, and off when you import from the
+    grid. Do not use it for a Jullix plug that already runs in Eco or Smart mode.
+  domain: automation
+  source_url: https://github.com/DRYTRIX/Home-Assistant-Jullix/blob/main/blueprints/automation/jullix/solar_surplus_switch.yaml
+  input:
+    grid_power:
+      name: Grid power
+      description: The "Grid import" sensor. Negative values mean export.
+      selector:
+        entity:
+          filter:
+            - integration: jullix
+              domain: sensor
+              device_class: power
+    device_switch:
+      name: Switch
+      selector:
+        entity:
+          filter:
+            - domain: switch
+    turn_on_below:
+      name: Turn on below
+      description: >-
+        Grid power at which to turn on. Use minus the power of the device: -1500 turns
+        a device of 1500 W on once you export more than that.
+      default: -1500
+      selector:
+        number:
+          min: -20000
+          max: 0
+          step: 50
+          mode: box
+          unit_of_measurement: W
+    turn_off_above:
+      name: Turn off above
+      description: Grid power at which to turn off.
+      default: 200
+      selector:
+        number:
+          min: 0
+          max: 20000
+          step: 50
+          mode: box
+          unit_of_measurement: W
+    delay_minutes:
+      name: Delay
+      description: How long the level must last, so that clouds do not cause switching.
+      default: 5
+      selector:
+        number:
+          min: 0
+          max: 60
+          unit_of_measurement: min
+
+mode: single
+
+triggers:
+  - trigger: numeric_state
+    entity_id: !input grid_power
+    below: !input turn_on_below
+    for:
+      minutes: !input delay_minutes
+    id: turn_on
+  - trigger: numeric_state
+    entity_id: !input grid_power
+    above: !input turn_off_above
+    for:
+      minutes: !input delay_minutes
+    id: turn_off
+
+actions:
+  - action: "switch.{{ trigger.id }}"
+    target:
+      entity_id: !input device_switch

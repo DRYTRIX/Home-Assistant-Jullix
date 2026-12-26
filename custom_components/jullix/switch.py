@@ -207,9 +207,11 @@ class JullixSwitch(CoordinatorEntity[JullixDataUpdateCoordinator], SwitchEntity)
         self._install_id = install_id
         self._install_name = install_name
         self._attr_unique_id = f"{DOMAIN}_{unique_id}"
-        self._attr_name = name
+        # A name set here would take precedence over the translated one.
         if translation_key is not None:
             self._attr_translation_key = translation_key
+        else:
+            self._attr_name = name
         self._attr_device_info = device_info or device_info_hub(
             install_id, install_name, hass=coordinator.hass)
 

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from homeassistant.components.sensor import SensorDeviceClass, SensorStateClass
+from homeassistant.components.sensor import SensorStateClass
 from homeassistant.util import dt as dt_util
 
 from ..coordinator import JullixDataUpdateCoordinator
@@ -98,7 +98,7 @@ class JullixCheapEnergyWindowSensor(JullixSensor):
 class JullixCurrentHourPriceSensor(JullixSensor):
     """Spot price for the current local hour when available."""
 
-    _attr_device_class = SensorDeviceClass.MONETARY
+    # Not device class monetary: that is for amounts and does not allow "measurement".
     _attr_state_class = SensorStateClass.MEASUREMENT
 
     def _update_from_snapshot(self) -> None:
