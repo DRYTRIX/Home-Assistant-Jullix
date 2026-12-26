@@ -4,6 +4,7 @@
 [![Home Assistant](https://img.shields.io/badge/Home%20Assistant-2024.1%2B-blue.svg)](https://www.home-assistant.io/)
 [![GitHub Issues](https://img.shields.io/badge/Support-GitHub%20Issues-blue.svg)](https://github.com/DRYTRIX/Home-Assistant-Jullix/issues)
 [![Buy Me A Coffee](https://img.shields.io/badge/Buy%20Me%20A%20Coffee-Support-yellow.svg)](https://buymeacoffee.com/drytrix)
+[![Website](https://img.shields.io/badge/Website-homeassistant.drytrix.com-156AAE.svg)](https://homeassistant.drytrix.com/jullix)
 
 Connect your [Jullix](https://wiki.jullix.be/) (Innovoltus) energy system to Home Assistant: live power from grid, solar, home, and battery; EV chargers and smart plugs; optional cost and tariff helpers; charger and plug control when you want it. Data comes from the [Mijn Jullix](https://mijn.jullix.be/) cloud API. If you have a Jullix gateway on the LAN, you can optionally merge **Jullix-Direct** readings for faster updates and extra meter detail.
 
@@ -121,6 +122,13 @@ Full guide: [docs/troubleshooting.md](docs/troubleshooting.md). Dutch FAQ: [Jull
 ## Support
 
 [GitHub Issues](https://github.com/DRYTRIX/Home-Assistant-Jullix/issues) · [Changelog](CHANGELOG.md)
+
+## More Home Assistant integrations
+
+- [Jullix Smappee Connector](https://homeassistant.drytrix.com/jullix-smappee-connector): let Jullix EMS steer a Smappee EV charger.
+- [Afvalcontainer Antwerpen](https://homeassistant.drytrix.com/afvalcontainer-antwerpen): diftar balance and emptyings of your Antwerp waste container.
+
+All of them, with install guides in English, Dutch and French: [homeassistant.drytrix.com](https://homeassistant.drytrix.com/).
 
 ## License
 
