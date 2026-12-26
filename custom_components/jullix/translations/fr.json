@@ -90,7 +90,7 @@
           "enable_adaptive_polling": "Utilise un intervalle de 30 s en cas d'activité, sinon l'intervalle choisi.",
           "enable_charger_session": "Récupère les sessions de charge de l'installation lors des actualisations étendues.",
           "enable_session_history": "Conserve les 50 dernières sessions dans le stockage de configuration (facultatif).",
-          "enable_census": "Envoie un signal anonyme (version, plateforme, fonctions actives, nombre approximatif de sites). Aucun jeton, nom d'hôte ou ID d'installation. Activé par défaut ; désactivez pour ne pas participer."
+          "enable_census": "Envoie un signal anonyme (version, plateforme, fonctions actives, nombre approximatif de sites). Le serveur note aussi votre pays, pas votre adresse IP. Aucun jeton, nom d'hôte ou ID d'installation. Activé par défaut ; désactivez pour ne pas participer."
         }
       }
     }

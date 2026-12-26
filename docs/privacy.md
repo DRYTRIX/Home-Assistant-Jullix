@@ -10,6 +10,8 @@ Pings go to the same first-party census receiver used by TimeTracker:
 
 There is no client shared secret. Admin stats on the receiver stay private.
 
+The receiver looks up a two-letter country from the IP address of the ping, on the server itself, and stores only the country. The IP address is not stored.
+
 ## What is sent
 
 Fixed JSON (`schema_version` 3, `app: jullix`), for example:
