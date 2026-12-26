@@ -220,5 +220,124 @@ async def test_report_now_posts_when_opted_in():
         await client.async_report_now()
         assert mock_post.await_count >= 1
         events = [c.args[0]["event"] for c in mock_post.await_args_list]
-        assert "first_seen" in events
-        assert "heartbeat" in events
+        assert events == ["first_seen", "heartbeat"]  # _post is faked: nothing was recorded
+
+
+class _FakeStore:
+    """Store that survives a new client, like the file on disk."""
+
+    def __init__(self, data=None) -> None:
+        self.data = data
+
+    async def async_load(self):
+        return dict(self.data) if self.data else None
+
+    async def async_save(self, data) -> None:
+        self.data = dict(data)
+
+
+class _Census:
+    """Real census code with a fake store and a fake receiver."""
+
+    def __init__(self, monkeypatch) -> None:
+        from custom_components.jullix import census
+
+        self.module = census
+        self.store = _FakeStore()
+        self.events: list[str] = []
+        self.entries: list = []
+        self.hass = MagicMock()
+        self.hass.data = {}
+        self.hass.config = SimpleNamespace(language="nl", version="2026.12.1")
+        self.hass.config_entries.async_entries = lambda _domain: list(self.entries)
+        monkeypatch.setattr(census, "Store", lambda *_a: self.store)
+        monkeypatch.setattr(census, "async_track_time_interval", lambda *_a: lambda: None)
+        monkeypatch.setattr(
+            census,
+            "async_get_integration",
+            AsyncMock(return_value=SimpleNamespace(version="1.15.0")),
+        )
+        monkeypatch.setattr(census, "async_get_clientsession", lambda _hass: self)
+
+    def post(self, _url, *, json, **_kwargs):
+        self.events.append(json["event"])
+        response = MagicMock()
+        response.__aenter__ = AsyncMock(return_value=SimpleNamespace(status=204))
+        response.__aexit__ = AsyncMock(return_value=False)
+        return response
+
+    def entry(self, entry_id: str, enabled: bool):
+        entry = MagicMock()
+        entry.entry_id = entry_id
+        entry.options = {OPTION_ENABLE_CENSUS: enabled}
+        entry.data = {CONF_INSTALL_IDS: [entry_id]}
+        self.entries.append(entry)
+        return entry
+
+    async def reload(self) -> None:
+        """What an options change or a restart does."""
+        await self.module.async_unload_census_if_last(self.hass)
+        self.hass.data = {}
+        await self.module.async_sync_census(self.hass)
+
+
+@pytest.fixture
+def census(monkeypatch):
+    return _Census(monkeypatch)
+
+
+@pytest.mark.asyncio
+async def test_reloads_send_one_ping_a_day(census):
+    census.entry("a", True)
+    for _ in range(4):
+        await census.reload()
+    assert census.events == ["first_seen"]
+
+    census.store.data["last_ping_at"] = "2026-01-01T00:00:00+00:00"
+    await census.reload()
+    assert census.events == ["first_seen", "heartbeat"]
+
+
+@pytest.mark.asyncio
+async def test_goodbye_once_when_turned_off(census):
+    entry = census.entry("a", True)
+    await census.reload()
+    entry.options = {OPTION_ENABLE_CENSUS: False}
+    await census.reload()
+    await census.reload()
+    assert census.events == ["first_seen", "goodbye"]
+
+    entry.options = {OPTION_ENABLE_CENSUS: True}
+    await census.reload()
+    assert census.events[-1] == "heartbeat"
+
+
+@pytest.mark.asyncio
+async def test_goodbye_when_last_sharing_entry_is_removed(census):
+    first, second = census.entry("a", True), census.entry("b", True)
+    await census.reload()
+    await census.module.async_remove_census_entry(census.hass, first)
+    assert census.events == ["first_seen"]
+    census.entries.remove(first)
+    # Home Assistant may still list the entry it is removing.
+    await census.module.async_remove_census_entry(census.hass, second)
+    assert census.events == ["first_seen", "goodbye"]
+
+
+@pytest.mark.asyncio
+async def test_never_sends_when_sharing_was_never_on(census):
+    entry = census.entry("a", False)
+    await census.reload()
+    await census.module.async_remove_census_entry(census.hass, entry)
+    assert census.events == []
+
+
+@pytest.mark.parametrize(
+    ("language", "expected"),
+    [("nl", "nl"), ("en-GB", "en_GB"), ("zh-Hans", "zh_Hans"), ("", "unknown")],
+)
+def test_locale(language, expected):
+    from custom_components.jullix.census import _normalize_locale
+
+    hass = SimpleNamespace(config=SimpleNamespace(language=language))
+    assert _normalize_locale(hass) == expected

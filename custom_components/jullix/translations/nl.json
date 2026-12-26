@@ -90,7 +90,7 @@
           "enable_adaptive_polling": "Gebruikt een interval van 30 s bij activiteit, anders het gekozen interval.",
           "enable_charger_session": "Haalt de laadsessies van de installatie op bij uitgebreide verversingen.",
           "enable_session_history": "Bewaart de laatste 50 sessies in de configuratieopslag (optioneel).",
-          "enable_census": "Stuurt een anonieme melding (versie, platform, actieve functies, globaal aantal locaties). Geen tokens, hostnamen of installatie-ID's. Standaard aan; zet uit om niet deel te nemen."
+          "enable_census": "Stuurt een anonieme melding (versie, platform, actieve functies, globaal aantal locaties). De server noteert ook je land, niet je IP-adres. Geen tokens, hostnamen of installatie-ID's. Standaard aan; zet uit om niet deel te nemen."
         }
       }
     }

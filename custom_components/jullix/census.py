@@ -1,11 +1,13 @@
 """Anonymous install census client (schema 3; on by default, opt-out).
 
 Posts a fixed privacy-safe JSON payload to the shared DryTrix census receiver
-(same URL as TimeTracker). Nothing is sent unless the user enables the option.
+(same URL as TimeTracker). Nothing is sent when the option is off, except one
+goodbye when sharing is turned off or the integration is removed.
 """
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import platform
 import uuid
@@ -50,6 +52,9 @@ _LOGGER = logging.getLogger(__name__)
 STORE_VERSION = 1
 STORE_KEY = f"{DOMAIN}.census"
 HEARTBEAT_INTERVAL = timedelta(hours=24)
+# Reloads and restarts also report; the receiver takes 5 pings a day per install.
+# A bit under a day, so the daily timer is never skipped.
+MIN_HEARTBEAT_GAP = timedelta(hours=20)
 _META_KEY = "_census"
 
 # Map option keys → census feature allowlist names
@@ -78,10 +83,11 @@ def _normalize_locale(hass: HomeAssistant) -> str:
     raw = (getattr(hass.config, "language", None) or "unknown").strip()
     if not raw or raw == "unknown":
         return "unknown"
-    base = raw.replace("-", "_")
-    if len(base) >= 5 and base[2:3] == "_":
-        return base[:5]
-    return base[:16]
+    # Only language + region is cut to 5 characters; zh-Hans has a script, not a region.
+    parts = raw.split("-")
+    if len(parts) >= 2 and len(parts[0]) == 2 and len(parts[1]) == 2:
+        return f"{parts[0]}_{parts[1]}"
+    return "_".join(parts)[:16]
 
 
 def _ha_version_mm(hass: HomeAssistant) -> str:
@@ -329,6 +335,7 @@ class JullixCensusClient:
                 ok = response.status in (200, 204)
                 if ok:
                     _LOGGER.debug("census.ok event=%s status=%s", clean.get("event"), response.status)
+                    self._data["last_ping_at"] = datetime.now(timezone.utc).isoformat()
                     self._data["last_reported_version"] = str(
                         clean.get("app_version") or "unknown"
                     )[:64]
@@ -374,13 +381,35 @@ class JullixCensusClient:
         except Exception:  # noqa: BLE001
             return False
 
+    @property
+    def enabled(self) -> bool:
+        """Whether sharing was on at the last sync. Stored: a reload unloads first."""
+        return bool(self._data.get("enabled"))
+
+    async def async_set_enabled(self, enabled: bool) -> None:
+        if self._data.get("enabled") == enabled:
+            return
+        self._data["enabled"] = enabled
+        if not enabled:
+            self._data.pop("last_ping_at", None)  # turning it on again reports at once
+        await self._store.async_save(self._data)
+
+    def _heartbeat_due(self) -> bool:
+        try:
+            last = datetime.fromisoformat(str(self._data.get("last_ping_at")))
+            age = datetime.now(timezone.utc) - last
+        except (TypeError, ValueError):
+            return True
+        # A clock that was set back must not silence the census.
+        return age >= MIN_HEARTBEAT_GAP or age < timedelta(0)
+
     async def async_report_now(self) -> None:
-        """Send first_seen / upgraded / heartbeat when opted in."""
+        """Send first_seen / upgraded, or a heartbeat when none was sent recently."""
         if not census_opted_in(self._entries()):
             return
         await self.async_send_first_seen()
         await self.async_send_upgraded_if_needed()
-        if self._data.get("first_seen_sent_at"):
+        if self._data.get("first_seen_sent_at") and self._heartbeat_due():
             await self.async_send_heartbeat()
 
     @callback
@@ -424,39 +453,52 @@ async def async_get_census_client(hass: HomeAssistant) -> JullixCensusClient:
     return client
 
 
+def _census_lock(hass: HomeAssistant) -> asyncio.Lock:
+    """Entries set up side by side; without this each would send its own first_seen."""
+    meta = hass.data.setdefault(DOMAIN, {}).setdefault("_meta", {})
+    return meta.setdefault("_census_lock", asyncio.Lock())
+
+
 async def async_sync_census(hass: HomeAssistant) -> None:
     """Start or stop census based on current options across all entries."""
-    client = await async_get_census_client(hass)
-    entries = list(hass.config_entries.async_entries(DOMAIN))
-    opted_in = census_opted_in(entries)
+    async with _census_lock(hass):
+        client = await async_get_census_client(hass)
+        if census_opted_in(list(hass.config_entries.async_entries(DOMAIN))):
+            await client.async_set_enabled(True)
+            client.start_interval()
+            await client.async_report_now()
+            return
 
-    prev_enabled = bool(
-        hass.data.get(DOMAIN, {}).get("_meta", {}).get("_census_enabled", False)
-    )
-    meta = hass.data[DOMAIN].setdefault("_meta", {})
-
-    if opted_in:
-        meta["_census_enabled"] = True
-        client.start_interval()
-        await client.async_report_now()
-        return
-
-    if prev_enabled:
-        # Best-effort goodbye while we still have install_id / version in store
-        await client.async_send_goodbye()
-    meta["_census_enabled"] = False
-    client.stop_interval()
+        client.stop_interval()
+        if client.enabled:
+            # One best-effort goodbye, whether or not it arrives.
+            await client.async_send_goodbye()
+            await client.async_set_enabled(False)
 
 
 async def async_unload_census_if_last(hass: HomeAssistant) -> None:
     """Stop interval when no entries remain."""
-    entries = list(hass.config_entries.async_entries(DOMAIN))
     # During unload the current entry may still be listed; check loaded meta
     meta = hass.data.get(DOMAIN, {}).get("_meta", {})
-    loaded = int(meta.get("loaded_entries", 0))
-    if loaded > 0:
+    if int(meta.get("loaded_entries", 0)) > 0:
         return
     client = meta.get(_META_KEY)
     if isinstance(client, JullixCensusClient):
         client.stop_interval()
-    meta["_census_enabled"] = False
+
+
+async def async_remove_census_entry(hass: HomeAssistant, removed: ConfigEntry) -> None:
+    """Say goodbye when the last sharing entry is deleted."""
+    async with _census_lock(hass):
+        client = await async_get_census_client(hass)
+        remaining = [
+            entry
+            for entry in hass.config_entries.async_entries(DOMAIN)
+            if entry.entry_id != removed.entry_id
+        ]
+        if not client.enabled or census_opted_in(remaining):
+            return
+        client.stop_interval()
+        await client.async_send_goodbye()
+        # The install id stays, so adding the integration again is not a new install.
+        await client.async_set_enabled(False)

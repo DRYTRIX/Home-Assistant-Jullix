@@ -90,7 +90,7 @@
           "enable_adaptive_polling": "Uses a 30s interval while active, otherwise your chosen interval.",
           "enable_charger_session": "Fetches installation charge sessions on extended polls.",
           "enable_session_history": "Keeps the last 50 session records under config storage (optional).",
-          "enable_census": "Sends an anonymous install ping (version, platform, enabled features, coarse site count). No tokens, hostnames, or installation IDs. On by default; turn off to opt out."
+          "enable_census": "Sends an anonymous install ping (version, platform, enabled features, coarse site count). The server also notes your country, not your IP address. No tokens, hostnames, or installation IDs. On by default; turn off to opt out."
         }
       }
     }

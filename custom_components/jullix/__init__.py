@@ -606,6 +606,10 @@ async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
 
     await ChargerPrefsStore(hass, entry.entry_id).async_remove()
 
+    from .census import async_remove_census_entry
+
+    await async_remove_census_entry(hass, entry)
+
 
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Unload a config entry."""
