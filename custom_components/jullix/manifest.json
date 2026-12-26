@@ -1,7 +1,7 @@
 {
   "domain": "jullix",
   "name": "Jullix",
-  "codeowners": ["@dries"],
+  "codeowners": ["@evilguy4000"],
   "config_flow": true,
   "documentation": "https://github.com/DRYTRIX/Home-Assistant-Jullix/blob/main/docs/README.md",
   "integration_type": "device",
