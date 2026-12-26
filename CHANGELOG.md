@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **Install census** says goodbye when sharing is turned off, as documented. With a single config entry it never did, because the options reload forgot that sharing was on. Deleting the integration also says goodbye.
+- **Install census** sends at most one heartbeat a day. Every reload and restart used to send one.
+
 ## [1.15.0] - 2026-12-26
 
 Compared with the Jullix wiki and Platform API; control requests and several responses did not match.

@@ -39,4 +39,4 @@ Fixed JSON (`schema_version` 3, `app: jullix`), for example:
 
 **Settings → Devices & services → Jullix → Configure → Share anonymous usage statistics.**
 
-Turning it off sends a best-effort `goodbye` and stops further pings.
+Turning it off, or deleting the integration, sends one best-effort `goodbye` and stops further pings.
