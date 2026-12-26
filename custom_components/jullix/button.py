@@ -9,10 +9,10 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity import EntityCategory
-from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .const import DOMAIN
 from .coordinator import JullixDataUpdateCoordinator
+from .entity import JullixCoordinatorEntity
 from .device_helpers import device_info_system
 
 SERVICE_RUN_ALGORITHM = "run_algorithm_hourly"
@@ -54,7 +54,7 @@ async def async_setup_entry(
     async_add_entities(entities)
 
 
-class JullixRunAlgorithmButton(CoordinatorEntity[JullixDataUpdateCoordinator], ButtonEntity):
+class JullixRunAlgorithmButton(JullixCoordinatorEntity, ButtonEntity):
     """Trigger the Jullix hourly optimization algorithm."""
 
     _attr_entity_category = EntityCategory.CONFIG

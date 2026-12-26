@@ -9,7 +9,6 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers.device_registry import DeviceInfo
-from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .const import DOMAIN, OPTION_ENABLE_CHARGER_CONTROL, OPTION_ENABLE_PLUG_CONTROL
 from .controls import (
@@ -25,6 +24,7 @@ from .controls import (
     plug_sources,
 )
 from .coordinator import JullixDataUpdateCoordinator
+from .entity import JullixCoordinatorEntity
 from .device_helpers import device_info_charger, device_info_plug
 from .models import JullixInstallationSnapshot
 from .sensors.base import get_installation_snapshot
@@ -129,7 +129,7 @@ def _select_entities(
     return entities
 
 
-class JullixSelect(CoordinatorEntity[JullixDataUpdateCoordinator], SelectEntity):
+class JullixSelect(JullixCoordinatorEntity, SelectEntity):
     """Base class for selects that belong to one charger or plug."""
 
     _attr_has_entity_name = True

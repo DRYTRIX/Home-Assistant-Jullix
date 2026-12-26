@@ -10,6 +10,7 @@ pytest.importorskip("homeassistant")
 try:
     from homeassistant.components.automation.config import AUTOMATION_BLUEPRINT_SCHEMA
     from homeassistant.components.blueprint.models import Blueprint, BlueprintInputs
+    from homeassistant.core import HomeAssistant
     from homeassistant.helpers import config_validation as cv
     from homeassistant.util.yaml import load_yaml
 except ImportError:
@@ -38,7 +39,9 @@ def test_every_blueprint_is_covered():
 
 
 @pytest.mark.parametrize("name", sorted(INPUTS))
-def test_blueprint_is_valid(name):
+async def test_blueprint_is_valid(name, tmp_path):
+    # Newer versions only validate templates when a Home Assistant instance is running.
+    hass = HomeAssistant(str(tmp_path))
     blueprint = Blueprint(
         load_yaml(str(FOLDER / f"{name}.yaml")),
         expected_domain="automation",
@@ -52,3 +55,4 @@ def test_blueprint_is_valid(name):
     config = inputs.async_substitute()
     assert cv.TRIGGER_SCHEMA(config.get("triggers", config.get("trigger")))
     assert cv.SCRIPT_SCHEMA(config.get("actions", config.get("action")))
+    await hass.async_stop(force=True)

@@ -459,6 +459,7 @@ async def test_validate_token_success():
         mock_client.get_installations = AsyncMock(
             return_value=[{"id": "i1", "name": "Home"}]
         )
+        mock_client.close = AsyncMock()
         mock_client_class.return_value = mock_client
         result = await _validate_token(MagicMock(), "token")
     assert result == [{"id": "i1", "name": "Home"}]
@@ -527,6 +528,7 @@ async def test_validate_token_empty_raises_flow_error():
     ) as mock_client_class:
         mock_client = MagicMock()
         mock_client.get_installations = AsyncMock(return_value=[])
+        mock_client.close = AsyncMock()
         mock_client_class.return_value = mock_client
         with pytest.raises(FlowTokenError) as exc_info:
             await _validate_token(MagicMock(), "token")

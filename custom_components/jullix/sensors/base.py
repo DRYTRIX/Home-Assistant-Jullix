@@ -8,10 +8,10 @@ from typing import Any
 from homeassistant.components.sensor import SensorEntity
 from homeassistant.core import callback
 from homeassistant.helpers.device_registry import DeviceInfo
-from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from ..const import DOMAIN
 from ..coordinator import JullixDataUpdateCoordinator
+from ..entity import JullixCoordinatorEntity
 from ..device_helpers import device_info_hub
 from ..models import JullixInstallationSnapshot, build_installation_snapshot
 from ..models.installation import RawInstallFetches
@@ -30,7 +30,7 @@ def get_installation_snapshot(
     return build_installation_snapshot(RawInstallFetches())
 
 
-class JullixSensor(CoordinatorEntity[JullixDataUpdateCoordinator], SensorEntity):
+class JullixSensor(JullixCoordinatorEntity, SensorEntity):
     """Base class for Jullix sensors."""
 
     _attr_has_entity_name = True

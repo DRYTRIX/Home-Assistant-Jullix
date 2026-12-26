@@ -11,11 +11,11 @@ from homeassistant.components.binary_sensor import (
 )
 from homeassistant.core import callback
 from homeassistant.helpers.entity import EntityCategory
-from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from homeassistant.util import dt as dt_util
 
 from .const import DOMAIN
 from .coordinator import JullixDataUpdateCoordinator
+from .entity import JullixCoordinatorEntity
 from .derived import parse_hourly_tariff
 from .device_helpers import (
     device_info_battery,
@@ -183,7 +183,7 @@ def _solar_fault_value(snap: JullixInstallationSnapshot) -> bool | None:
 
 
 class JullixPeakTariffBinarySensor(
-    CoordinatorEntity[JullixDataUpdateCoordinator], BinarySensorEntity
+    JullixCoordinatorEntity, BinarySensorEntity
 ):
     """On when current hour price is near the daily maximum."""
 
@@ -214,7 +214,7 @@ class JullixPeakTariffBinarySensor(
 
 
 class JullixLocalEmsBinarySensor(
-    CoordinatorEntity[JullixDataUpdateCoordinator], BinarySensorEntity
+    JullixCoordinatorEntity, BinarySensorEntity
 ):
     """Local EMS boolean field."""
 

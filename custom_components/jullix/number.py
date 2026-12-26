@@ -9,7 +9,6 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import UnitOfEnergy, UnitOfPower
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.device_registry import DeviceInfo
-from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .const import DOMAIN, OPTION_ENABLE_CHARGER_CONTROL
 from .controls import (
@@ -19,6 +18,7 @@ from .controls import (
     charger_state,
 )
 from .coordinator import JullixDataUpdateCoordinator
+from .entity import JullixCoordinatorEntity
 from .device_helpers import device_info_charger
 from .models import JullixInstallationSnapshot
 from .sensors.base import get_installation_snapshot
@@ -98,7 +98,7 @@ def _number_entities(
     return entities
 
 
-class JullixChargerNumber(CoordinatorEntity[JullixDataUpdateCoordinator], NumberEntity):
+class JullixChargerNumber(JullixCoordinatorEntity, NumberEntity):
     """A setting that belongs to one charging mode.
 
     While that mode is running a change is sent immediately. Otherwise it is kept and
