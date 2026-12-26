@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.15.1] - 2026-12-26
+
 ### Fixed
 
 - **Install census** says goodbye when sharing is turned off, as documented. With a single config entry it never did, because the options reload forgot that sharing was on. Deleting the integration also says goodbye.
