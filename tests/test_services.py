@@ -23,6 +23,8 @@ def hass_with_jullix():
     api = AsyncMock()
     coord = AsyncMock()
     coord.async_request_refresh = AsyncMock()
+    coord.data = {}
+    coord.charger_prefs = {}
     hass.data = {
         DOMAIN: {
             "entry-1": {
@@ -53,13 +55,16 @@ async def test_set_charger_control_calls_api_and_refreshes(hass_with_jullix):
 
     await _handle_set_charger_control(hass_with_jullix, call)
 
-    api.set_charger_control.assert_called_once_with("aabbcc", {"enabled": True})
+    api.set_charger_control.assert_called_once_with(
+        "aabbcc",
+        {"car_id": None, "energy_to_charge": 0, "max_power": 0, "mode": "eco"},
+    )
     coord.async_request_refresh.assert_called_once()
 
 
 @pytest.mark.asyncio
 async def test_set_charger_control_with_mode_and_max_power(hass_with_jullix):
-    """set_charger_control sends config with mode and max_power."""
+    """set_charger_control sends mode and max_power."""
     call = MagicMock()
     call.data = {
         "installation_id": "inst-1",
@@ -73,8 +78,8 @@ async def test_set_charger_control_with_mode_and_max_power(hass_with_jullix):
 
     api.set_charger_control.assert_called_once()
     payload = api.set_charger_control.call_args[0][1]
-    assert payload["config"]["mode"] == "eco"
-    assert payload["config"]["max_power"] == 11.0
+    assert payload["mode"] == "eco"
+    assert payload["max_power"] == 11.0
 
 
 @pytest.mark.asyncio
@@ -113,7 +118,7 @@ async def test_set_charger_control_invalid_mac_raises_clear_error(hass_with_jull
     with pytest.raises(HomeAssistantError, match="INVALID_MAC"):
         await _handle_set_charger_control(hass_with_jullix, call)
 
-    api.set_charger_control.assert_called_once_with("d09fd9100090", {"enabled": True})
+    assert api.set_charger_control.call_args[0][0] == "d09fd9100090"
 
 
 @pytest.mark.asyncio
@@ -131,59 +136,58 @@ async def test_run_algorithm_hourly_calls_api_and_refreshes(hass_with_jullix):
 
 
 @pytest.mark.asyncio
-async def test_assign_chargersession_calls_api(hass_with_jullix):
-    """assign_chargersession sends payload and refreshes."""
+async def test_assign_chargersession_sends_only_documented_fields(hass_with_jullix):
+    """The API assigns a car to a session; charger_mac is accepted but not sent."""
     call = MagicMock()
     call.data = {
         "installation_id": "inst-1",
         "session_id": "sess-123",
         "charger_mac": "MAC1",
+        "car_id": "7",
     }
-    api = hass_with_jullix.data[DOMAIN]["entry-1"]["api_client"]
-    coord = hass_with_jullix.data[DOMAIN]["entry-1"]["coordinator"]
+    entry = hass_with_jullix.data[DOMAIN]["entry-1"]
 
     await _handle_assign_chargersession(hass_with_jullix, call)
 
-    api.assign_chargersession.assert_called_once()
-    payload = api.assign_chargersession.call_args[0][0]
-    assert payload["session_id"] == "sess-123"
-    assert payload["charger_mac"] == "MAC1"
-    coord.async_request_refresh.assert_called_once()
+    entry["api_client"].assign_chargersession.assert_called_once_with(
+        {"session_id": "sess-123", "car_id": "7"}
+    )
+    entry["coordinator"].async_request_refresh.assert_called_once()
 
 
 @pytest.mark.asyncio
-async def test_assign_chargersession_with_car_id_forwards_payload(hass_with_jullix):
-    """assign_chargersession forwards both charger_mac and car_id when provided."""
-    call = MagicMock()
-    call.data = {
-        "installation_id": "inst-1",
-        "session_id": "sess-456",
-        "charger_mac": "MAC2",
-        "car_id": "car-789",
-    }
-    api = hass_with_jullix.data[DOMAIN]["entry-1"]["api_client"]
+async def test_update_tariff_is_rejected_without_calling_api(hass_with_jullix):
+    """update_tariff explains that it is unsupported instead of editing a contract."""
+    from homeassistant.exceptions import ServiceValidationError
 
-    await _handle_assign_chargersession(hass_with_jullix, call)
-
-    api.assign_chargersession.assert_called_once()
-    payload = api.assign_chargersession.call_args[0][0]
-    assert payload["session_id"] == "sess-456"
-    assert payload["charger_mac"] == "MAC2"
-    assert payload["car_id"] == "car-789"
-
-
-@pytest.mark.asyncio
-async def test_update_tariff_calls_api_and_refreshes(hass_with_jullix):
-    """update_tariff finds entry, calls API with payload, refreshes coordinator."""
     call = MagicMock()
     call.data = {"installation_id": "inst-1", "tariff": "dual"}
+    with pytest.raises(ServiceValidationError, match="no longer supported"):
+        await _handle_update_tariff(hass_with_jullix, call)
+    hass_with_jullix.data[DOMAIN]["entry-1"]["api_client"].update_tariff.assert_not_called()
+
+
+@pytest.mark.asyncio
+async def test_set_charger_control_settings_need_a_running_session(hass_with_jullix):
+    """Changing only a setting must never start charging."""
+    from homeassistant.exceptions import ServiceValidationError
+
+    call = MagicMock()
+    call.data = {"installation_id": "inst-1", "charger_mac": "aabbcc", "max_power": 7.0}
+    with pytest.raises(ServiceValidationError, match="not charging"):
+        await _handle_set_charger_control(hass_with_jullix, call)
     api = hass_with_jullix.data[DOMAIN]["entry-1"]["api_client"]
-    coord = hass_with_jullix.data[DOMAIN]["entry-1"]["coordinator"]
+    api.set_charger_control.assert_not_called()
 
-    await _handle_update_tariff(hass_with_jullix, call)
 
-    api.update_tariff.assert_called_once_with("inst-1", {"tariff": "dual"})
-    coord.async_request_refresh.assert_called_once()
+@pytest.mark.asyncio
+async def test_set_charger_control_disabled_stops(hass_with_jullix):
+    """enabled: false sends the mode that stops charging."""
+    call = MagicMock()
+    call.data = {"installation_id": "inst-1", "charger_mac": "aabbcc", "enabled": False}
+    await _handle_set_charger_control(hass_with_jullix, call)
+    api = hass_with_jullix.data[DOMAIN]["entry-1"]["api_client"]
+    assert api.set_charger_control.call_args[0][1]["mode"] == "invalid"
 
 
 @pytest.mark.asyncio
@@ -199,9 +203,9 @@ async def test_update_tariff_unknown_installation_raises(hass_with_jullix):
 
 @pytest.mark.asyncio
 async def test_force_algorithm_command_calls_api_and_refreshes(hass_with_jullix):
-    """force_algorithm_command posts command payload and refreshes coordinator."""
+    """force_algorithm_command posts documented field names and refreshes coordinator."""
     call = MagicMock()
-    call.data = {"installation_id": "inst-1", "command": "refresh"}
+    call.data = {"installation_id": "inst-1", "charger_current": 16.0}
     api = hass_with_jullix.data[DOMAIN]["entry-1"]["api_client"]
     api.force_algorithm_command = AsyncMock(return_value={})
     coord = hass_with_jullix.data[DOMAIN]["entry-1"]["coordinator"]
@@ -209,7 +213,7 @@ async def test_force_algorithm_command_calls_api_and_refreshes(hass_with_jullix)
     await _handle_force_algorithm_command(hass_with_jullix, call)
 
     api.force_algorithm_command.assert_called_once_with(
-        "inst-1", {"command": "refresh"}
+        "inst-1", {"manual_charger_current": 16.0}
     )
     coord.async_request_refresh.assert_called_once()
 

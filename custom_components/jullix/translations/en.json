@@ -98,7 +98,7 @@
   "services": {
     "set_charger_control": {
       "name": "Set charger control",
-      "description": "Change charger on/off, charging mode, or maximum power for one charger.",
+      "description": "Start or stop charging, or change the charging mode and its settings for one charger.",
       "fields": {
         "installation_id": {
           "name": "Installation ID",
@@ -110,7 +110,7 @@
         },
         "enabled": {
           "name": "Enabled",
-          "description": "Turn charging on or off."
+          "description": "Off stops charging. On starts it in the given mode, or in the last used mode."
         },
         "mode": {
           "name": "Mode",
@@ -118,7 +118,15 @@
         },
         "max_power": {
           "name": "Max power",
-          "description": "Maximum charging power in kW (1.4–22)."
+          "description": "Charging power in kW (1.4–22). Only used by max mode."
+        },
+        "energy_to_charge": {
+          "name": "Energy to charge",
+          "description": "Energy in kWh to charge. Required by block mode."
+        },
+        "car_id": {
+          "name": "Car ID",
+          "description": "Car to assign the session to. Defaults to the car already selected."
         }
       }
     },
@@ -134,7 +142,7 @@
     },
     "assign_chargersession": {
       "name": "Assign charge session",
-      "description": "Assigns a charge session to a charger or car.",
+      "description": "Assigns a car to a charge session.",
       "fields": {
         "installation_id": {
           "name": "Installation ID",
@@ -146,17 +154,17 @@
         },
         "charger_mac": {
           "name": "Charger MAC",
-          "description": "Optional charger to attach the session to."
+          "description": "Not used any more: the charger follows from the session."
         },
         "car_id": {
           "name": "Car ID",
-          "description": "Optional vehicle ID when assigning by car."
+          "description": "ID of the car that was charged."
         }
       }
     },
     "force_algorithm_command": {
       "name": "Force algorithm command",
-      "description": "Sends a force command to the Jullix gateway optimizer.",
+      "description": "Overrides automatic control on the Jullix gateway. Jullix only allows this for administrators.",
       "fields": {
         "installation_id": {
           "name": "Installation ID",
@@ -164,13 +172,33 @@
         },
         "command": {
           "name": "Command",
-          "description": "Optimizer command accepted by the Jullix API."
+          "description": "Custom command key. Requires a command value."
+        },
+        "command_value": {
+          "name": "Command value",
+          "description": "Value for the custom command."
+        },
+        "inverter_power": {
+          "name": "Inverter power",
+          "description": "Manual setting for inverter power."
+        },
+        "curtail_power": {
+          "name": "Curtail power",
+          "description": "Manual setting for curtailment power."
+        },
+        "charger_current": {
+          "name": "Charger current",
+          "description": "Manual setting for charger current in A."
+        },
+        "charger_three_phase": {
+          "name": "Charger three phase",
+          "description": "Manual setting for three-phase charging."
         }
       }
     },
     "update_tariff": {
       "name": "Update tariff",
-      "description": "Updates the energy tariff setting for an installation (e.g. single or dual tariff).",
+      "description": "No longer supported: always fails with an explanation. Manage tariffs in the Jullix portal.",
       "fields": {
         "installation_id": {
           "name": "Installation ID",
@@ -178,7 +206,7 @@
         },
         "tariff": {
           "name": "Tariff",
-          "description": "Tariff code accepted by Jullix (e.g. single, dual)."
+          "description": "Not used any more."
         }
       }
     }
@@ -189,6 +217,51 @@
       "summary_solar_production": { "name": "Solar production" },
       "summary_home_consumption": { "name": "Home consumption" },
       "summary_battery_power": { "name": "Battery power" },
+      "summary_car_power": { "name": "Car charging power" },
+      "summary_plug_power": { "name": "Smart plugs power" },
+      "summary_heatpump_power": { "name": "Heat pump power" },
+      "ems_mode": {
+        "name": "EMS mode",
+        "state": {
+          "optimizer": "Optimizer",
+          "idle": "Idle",
+          "balancing": "Balancing",
+          "peak_shaving": "Peak shaving",
+          "force_charge": "Forced battery charge",
+          "ev_charging": "EV charging",
+          "ev_charging_block": "EV charging (block)",
+          "optimizer_imbalance": "Optimizer (imbalance)"
+        }
+      },
+      "optimizer_mode": {
+        "name": "Optimizer mode",
+        "state": {
+          "balancing": "Balancing",
+          "export_only": "Export only",
+          "discharge": "Discharge",
+          "charge": "Charge",
+          "curtailment": "Curtailment",
+          "peak_shaving": "Peak shaving",
+          "no_export": "No export",
+          "charge_no_export": "Charge (no export)",
+          "import_only": "Import only",
+          "no_charge_no_export": "No export (no charging)",
+          "charge_import_only": "Charge (import only)"
+        }
+      },
+      "captar_monthly_peak": { "name": "Monthly peak" },
+      "gas": { "name": "Gas" },
+      "water": { "name": "Water" },
+      "plug_mode": {
+        "name": "Working mode",
+        "state": {
+          "monitoring": "Monitor",
+          "eco": "Eco",
+          "boiler": "Boiler",
+          "smart": "Smart",
+          "dynamic": "Dynamic"
+        }
+      },
       "detail_solar_power": { "name": "Solar power" },
       "solar_production_energy": { "name": "Solar production energy" },
       "detail_home_power": { "name": "Consumption power" },
@@ -268,11 +341,28 @@
       "plug_switch": { "name": "Switch" }
     },
     "number": {
-      "charger_max_power": { "name": "Max power" }
+      "charger_max_power": { "name": "Max power" },
+      "charger_energy_to_charge": { "name": "Energy to charge" }
     },
     "select": {
-      "charger_mode": { "name": "Mode" },
-      "tariff_select": { "name": "Tariff" }
+      "charger_mode": {
+        "name": "Mode",
+        "state": {
+          "eco": "Eco",
+          "turbo": "Turbo",
+          "max": "Max",
+          "block": "Block"
+        }
+      },
+      "charger_car": { "name": "Car" },
+      "plug_operation": {
+        "name": "Operation",
+        "state": {
+          "auto": "Automatic",
+          "on": "Forced on",
+          "off": "Forced off"
+        }
+      }
     },
     "button": {
       "run_algorithm_hourly": { "name": "Run hourly optimization" }

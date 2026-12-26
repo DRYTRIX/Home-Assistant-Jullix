@@ -15,7 +15,7 @@ from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.typing import ConfigType
 
-from .api import JullixApiClient, JullixApiError
+from .api import JullixApiClient
 from .const import (
     CONF_API_TOKEN,
     CONF_INSTALL_IDS,
@@ -31,6 +31,13 @@ from .const import (
     OPTION_ENABLE_SESSION_HISTORY,
     OPTION_ENABLE_STATISTICS,
     OPTION_USE_LOCAL,
+)
+from .controls import (
+    CHARGER_MODE_OFF,
+    CHARGER_MODES,
+    async_set_charger_mode,
+    async_write,
+    charger_state,
 )
 from .models.util import normalize_charger_mac
 
@@ -95,8 +102,6 @@ ALL_SERVICES = (
     SERVICE_FORCE_ALGORITHM_COMMAND,
 )
 
-CHARGER_MODES = ["eco", "turbo", "max", "block"]
-
 SCHEMA_SET_CHARGER_CONTROL = vol.Schema(
     {
         vol.Required("installation_id"): cv.string,
@@ -104,6 +109,10 @@ SCHEMA_SET_CHARGER_CONTROL = vol.Schema(
         vol.Optional("enabled"): cv.boolean,
         vol.Optional("mode"): vol.In(CHARGER_MODES),
         vol.Optional("max_power"): vol.All(vol.Coerce(float), vol.Range(1.4, 22.0)),
+        vol.Optional("energy_to_charge"): vol.All(
+            vol.Coerce(float), vol.Range(0.1, 500.0)
+        ),
+        vol.Optional("car_id"): cv.string,
     }
 )
 
@@ -115,8 +124,9 @@ SCHEMA_ASSIGN_CHARGERSESSION = vol.Schema(
     {
         vol.Required("installation_id"): cv.string,
         vol.Required("session_id"): cv.string,
+        vol.Required("car_id"): cv.string,
+        # Accepted for existing automations; the API derives it from the session.
         vol.Optional("charger_mac"): cv.string,
-        vol.Optional("car_id"): cv.string,
     }
 )
 
@@ -130,9 +140,27 @@ SCHEMA_UPDATE_TARIFF = vol.Schema(
 SCHEMA_FORCE_ALGORITHM_COMMAND = vol.Schema(
     {
         vol.Required("installation_id"): cv.string,
-        vol.Required("command"): cv.string,
+        vol.Optional("command"): cv.string,
+        vol.Optional("command_value"): cv.string,
+        vol.Optional("inverter_power"): vol.Coerce(float),
+        vol.Optional("curtail_power"): vol.Coerce(float),
+        vol.Optional("charger_current"): vol.Coerce(float),
+        vol.Optional("charger_three_phase"): cv.boolean,
     }
 )
+
+
+def _remove_obsolete_entities(hass: HomeAssistant, install_ids: list[str]) -> None:
+    """Drop the single/dual tariff select: Jullix has no such setting."""
+    from homeassistant.helpers import entity_registry as er
+
+    registry = er.async_get(hass)
+    for install_id in install_ids:
+        entity_id = registry.async_get_entity_id(
+            "select", DOMAIN, f"{DOMAIN}_{install_id}_tariff_select"
+        )
+        if entity_id:
+            registry.async_remove(entity_id)
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
@@ -199,6 +227,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         "entity_discovery": entity_discovery,
         "session_history": session_hist,
     }
+
+    _remove_obsolete_entities(hass, install_ids)
 
     # Register hub devices before platforms so child DeviceInfo can use via_device_id.
     from .device_helpers import register_hub_device
@@ -299,163 +329,125 @@ def _unregister_services_if_last(hass: HomeAssistant) -> None:
             hass.services.async_remove(DOMAIN, service)
 
 
-async def _handle_set_charger_control(hass: HomeAssistant, call: ServiceCall) -> None:
-    """Handle set_charger_control service call."""
+def _entry_data_for_installation(
+    hass: HomeAssistant, call: ServiceCall
+) -> tuple[str, dict[str, Any]]:
+    """Validate the call's installation_id and return it with its entry data."""
     installation_id = call.data["installation_id"]
     _validate_installation_id(hass, installation_id)
+    for data in hass.data.get(DOMAIN, {}).values():
+        if (
+            isinstance(data, dict)
+            and installation_id in (data.get("install_ids") or [])
+            and data.get("api_client")
+        ):
+            return installation_id, data
+    raise HomeAssistantError(
+        f"No Jullix config entry found for installation_id {installation_id}"
+    )
+
+
+async def _async_call_api(data: dict[str, Any], call: Any) -> None:
+    """Run an API write and refresh the coordinator."""
+    await async_write(call)
+    if coordinator := data.get("coordinator"):
+        await coordinator.async_request_refresh()
+
+
+async def _handle_set_charger_control(hass: HomeAssistant, call: ServiceCall) -> None:
+    """Handle set_charger_control service call."""
+    installation_id, data = _entry_data_for_installation(hass, call)
     charger_mac = normalize_charger_mac(call.data["charger_mac"])
     enabled = call.data.get("enabled")
     mode = call.data.get("mode")
-    max_power = call.data.get("max_power")
-
-    payload: dict[str, Any] = {}
-    if enabled is not None:
-        payload["enabled"] = enabled
-    if mode is not None or max_power is not None:
-        config: dict[str, Any] = {}
-        if mode is not None:
-            config["mode"] = mode
-        if max_power is not None:
-            config["max_power"] = max_power
-        if config:
-            config.setdefault("mode", "eco")
-            payload["config"] = config
-
-    if not payload:
-        raise HomeAssistantError(
-            "set_charger_control requires at least one of: enabled, mode, max_power"
+    overrides = {
+        key: call.data[key]
+        for key in ("max_power", "energy_to_charge", "car_id")
+        if call.data.get(key) is not None
+    }
+    if enabled is None and mode is None and not overrides:
+        raise ServiceValidationError(
+            "set_charger_control requires at least one of: enabled, mode, max_power, "
+            "energy_to_charge, car_id"
         )
 
-    dom = hass.data.get(DOMAIN)
-    if not dom:
-        raise HomeAssistantError("Jullix integration is not loaded")
-    for _entry_id, data in dom.items():
-        if not isinstance(data, dict):
-            continue
-        install_ids = data.get("install_ids") or []
-        if installation_id not in install_ids:
-            continue
-        api_client = data.get("api_client")
-        if api_client:
-            try:
-                await api_client.set_charger_control(charger_mac, payload)
-            except JullixApiError as err:
-                if "INVALID_MAC" in str(err):
-                    raise HomeAssistantError(
-                        f"Jullix cloud rejected charger_mac {charger_mac!r} "
-                        "(INVALID_MAC). Use the cloud charger id from a Jullix "
-                        "charger device if present. Some Eneco-managed chargers "
-                        "appear in the portal / local EMS but are not controllable "
-                        "via the cloud API."
-                    ) from err
-                raise HomeAssistantError(f"Jullix charger control failed: {err}") from err
-            coordinator = data.get("coordinator")
-            if coordinator:
-                await coordinator.async_request_refresh()
-            return
-
-    raise HomeAssistantError(
-        f"No Jullix config entry found for installation_id {installation_id}"
+    coordinator = data["coordinator"]
+    if enabled is False:
+        mode, overrides = CHARGER_MODE_OFF, {}
+    elif enabled is None and mode is None:
+        state = charger_state(coordinator.data.get(installation_id), charger_mac)
+        if state.active_mode is None:
+            raise ServiceValidationError(
+                "The charger is not charging. Pass a mode, or enabled: true, together "
+                "with max_power, energy_to_charge or car_id."
+            )
+    await async_set_charger_mode(
+        coordinator,
+        data["api_client"],
+        installation_id,
+        charger_mac,
+        mode,
+        **overrides,
     )
 
 
 async def _handle_run_algorithm_hourly(hass: HomeAssistant, call: ServiceCall) -> None:
     """Handle run_algorithm_hourly service call."""
-    installation_id = call.data["installation_id"]
-    _validate_installation_id(hass, installation_id)
-    dom = hass.data.get(DOMAIN)
-    if not dom:
-        raise HomeAssistantError("Jullix integration is not loaded")
-    for _entry_id, data in dom.items():
-        if not isinstance(data, dict):
-            continue
-        if installation_id not in (data.get("install_ids") or []):
-            continue
-        api_client = data.get("api_client")
-        if api_client:
-            await api_client.run_algorithm_hourly(installation_id)
-            if coordinator := data.get("coordinator"):
-                await coordinator.async_request_refresh()
-            return
-    raise HomeAssistantError(
-        f"No Jullix config entry found for installation_id {installation_id}"
+    installation_id, data = _entry_data_for_installation(hass, call)
+    await _async_call_api(
+        data, data["api_client"].run_algorithm_hourly(installation_id)
     )
 
 
 async def _handle_assign_chargersession(hass: HomeAssistant, call: ServiceCall) -> None:
-    """Handle assign_chargersession service call."""
-    installation_id = call.data["installation_id"]
-    _validate_installation_id(hass, installation_id)
-    session_id = call.data["session_id"]
-    payload: dict[str, Any] = {"session_id": session_id}
-    if "charger_mac" in call.data:
-        payload["charger_mac"] = call.data["charger_mac"]
-    if "car_id" in call.data:
-        payload["car_id"] = call.data["car_id"]
-    dom = hass.data.get(DOMAIN)
-    if not dom:
-        raise HomeAssistantError("Jullix integration is not loaded")
-    for _entry_id, data in dom.items():
-        if not isinstance(data, dict):
-            continue
-        if installation_id not in (data.get("install_ids") or []):
-            continue
-        api_client = data.get("api_client")
-        if api_client:
-            await api_client.assign_chargersession(payload)
-            if coordinator := data.get("coordinator"):
-                await coordinator.async_request_refresh()
-            return
-    raise HomeAssistantError(
-        f"No Jullix config entry found for installation_id {installation_id}"
-    )
+    """Handle assign_chargersession service call: assign a car to a session."""
+    _installation_id, data = _entry_data_for_installation(hass, call)
+    payload = {
+        "session_id": call.data["session_id"],
+        "car_id": call.data["car_id"],
+    }
+    await _async_call_api(data, data["api_client"].assign_chargersession(payload))
 
 
 async def _handle_update_tariff(hass: HomeAssistant, call: ServiceCall) -> None:
-    """Handle update_tariff service call."""
-    installation_id = call.data["installation_id"]
-    _validate_installation_id(hass, installation_id)
-    payload = {"tariff": call.data["tariff"]}
-    dom = hass.data.get(DOMAIN)
-    if not dom:
-        raise HomeAssistantError("Jullix integration is not loaded")
-    for _entry_id, data in dom.items():
-        if not isinstance(data, dict):
-            continue
-        if installation_id not in (data.get("install_ids") or []):
-            continue
-        api_client = data.get("api_client")
-        if api_client:
-            await api_client.update_tariff(installation_id, payload)
-            if coordinator := data.get("coordinator"):
-                await coordinator.async_request_refresh()
-            return
-    raise HomeAssistantError(
-        f"No Jullix config entry found for installation_id {installation_id}"
+    """Reject update_tariff: the API has no tariff code that can be switched.
+
+    ``PUT /tariff/{install_id}`` rewrites the prices of an existing contract, which
+    Jullix advises against because past costs are recalculated from it.
+    """
+    _validate_installation_id(hass, call.data["installation_id"])
+    raise ServiceValidationError(
+        "jullix.update_tariff is no longer supported: Jullix has no single/dual tariff "
+        "setting. Add a new tariff with its start date in the Jullix portal under "
+        "Configuratie > Algemeen > Tarief."
     )
 
 
 async def _handle_force_algorithm_command(hass: HomeAssistant, call: ServiceCall) -> None:
-    """Handle force_algorithm_command service call."""
-    installation_id = call.data["installation_id"]
-    _validate_installation_id(hass, installation_id)
-    payload = {"command": call.data["command"]}
-    dom = hass.data.get(DOMAIN)
-    if not dom:
-        raise HomeAssistantError("Jullix integration is not loaded")
-    for _entry_id, data in dom.items():
-        if not isinstance(data, dict):
-            continue
-        if installation_id not in (data.get("install_ids") or []):
-            continue
-        api_client = data.get("api_client")
-        if api_client:
-            await api_client.force_algorithm_command(installation_id, payload)
-            if coordinator := data.get("coordinator"):
-                await coordinator.async_request_refresh()
-            return
-    raise HomeAssistantError(
-        f"No Jullix config entry found for installation_id {installation_id}"
+    """Handle force_algorithm_command service call (Jullix administrators only)."""
+    installation_id, data = _entry_data_for_installation(hass, call)
+    payload = {
+        api_key: call.data[key]
+        for key, api_key in (
+            ("command", "custom_command"),
+            ("command_value", "custom_command_value"),
+            ("inverter_power", "manual_inverter_power"),
+            ("curtail_power", "manual_curtail_power"),
+            ("charger_current", "manual_charger_current"),
+            ("charger_three_phase", "manual_charger_threePhase"),
+        )
+        if call.data.get(key) is not None
+    }
+    if not payload:
+        raise ServiceValidationError(
+            "force_algorithm_command needs a command or a manual setting"
+        )
+    if ("custom_command" in payload) != ("custom_command_value" in payload):
+        raise ServiceValidationError(
+            "command and command_value must be provided together"
+        )
+    await _async_call_api(
+        data, data["api_client"].force_algorithm_command(installation_id, payload)
     )
 
 

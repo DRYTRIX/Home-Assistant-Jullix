@@ -25,6 +25,7 @@ from .charger import create_charger_entities
 from .charger_intel import create_charger_intel_entities
 from .cost import create_cost_entities
 from .diagnostic import create_diagnostic_entities
+from .ems import create_ems_entities, create_plug_mode_entities
 from .energy import (
     create_metering_entities,
     create_plug_entities,
@@ -64,6 +65,9 @@ def create_discovered_sensor_entities(
     )
     entities.extend(
         create_plug_entities(coordinator, install_id, install_name, snap=snap)
+    )
+    entities.extend(
+        create_plug_mode_entities(coordinator, install_id, install_name, snap=snap)
     )
     return entities
 
@@ -123,6 +127,8 @@ async def async_setup_entry(
             create_charger_extended_entities(coordinator, install_id, install_name)
         )
         entities.extend(create_plug_entities(coordinator, install_id, install_name))
+        entities.extend(create_plug_mode_entities(coordinator, install_id, install_name))
+        entities.extend(create_ems_entities(coordinator, install_id, install_name))
 
         if pe := maybe_plug_energy_today_entity(coordinator, install_id, install_name):
             entities.append(pe)

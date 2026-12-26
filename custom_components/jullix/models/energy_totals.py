@@ -58,6 +58,8 @@ def parse_metering_energy_totals(
     solar: float | None = None
 
     for ch in channels:
+        if ch.get("submeter"):
+            continue  # a sub-meter's import/export is not the grid connection
         ch_id = str(ch.get("id", ch.get("channel_id", ch.get("name", ""))))
         if not _metering_channel_is_energy(ch):
             continue
@@ -212,6 +214,7 @@ def build_energy_totals(
     plug_energy_by_mac: dict[str, Any] | None = None,
     solar_detail_raw: dict[str, Any] | None = None,
     local_meter_solar: dict[str, Any] | None = None,
+    grid_detail_raw: dict[str, Any] | None = None,
 ) -> EnergyTotalsSnapshot:
     """Combine metering, statistics, device APIs, and local EMS into totals."""
     gi, ge, sol = parse_metering_energy_totals(metering_src, metering_channels)
@@ -221,6 +224,10 @@ def build_energy_totals(
         gi = gi if gi is not None else l_gi
         ge = ge if ge is not None else l_ge
         sol = sol if sol is not None else l_sol
+
+    if grid_detail_raw:
+        gi = gi if gi is not None else safe_float(grid_detail_raw.get("energy_in"))
+        ge = ge if ge is not None else safe_float(grid_detail_raw.get("energy_out"))
 
     if statistics_daily is not None:
         s_gi, s_ge, s_sol = parse_statistics_energy_categories(statistics_daily)

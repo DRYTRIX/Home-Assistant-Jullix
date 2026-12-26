@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from typing import Any
 
 from .battery import (
@@ -14,6 +14,7 @@ from .energy_totals import EnergyTotalsSnapshot, build_energy_totals
 from .local_ems import LocalEmsSnapshot, parse_local_ems
 from .charger import ChargerDevice, parse_charger_control_payload, parse_chargers_list
 from .costs import CostSavingsSnapshot, CostTotalSnapshot
+from .util import safe_float, unwrap_key
 from .plug import PlugDevice, parse_plug_energy_today, parse_plugs_list
 from .summary import (
     GridDetailSnapshot,
@@ -60,6 +61,9 @@ class RawInstallFetches:
     algorithm_results: Any = None
     algorithm_usage: Any = None
     algorithm_pvpredict: Any = None
+    algorithm_mode: Any = None
+    captar_summary: Any = None
+    charger_cars_by_mac: dict[str, Any] | None = None
 
 
 @dataclass(frozen=True)
@@ -101,6 +105,9 @@ class JullixInstallationSnapshot:
     algorithm_pvpredict: Any
     energy_totals: EnergyTotalsSnapshot
     local_ems: LocalEmsSnapshot
+    algorithm_mode: Any = None
+    captar_summary: Any = None
+    charger_cars_by_mac: dict[str, tuple[dict[str, Any], ...]] = field(default_factory=dict)
 
     def installation_display_name(self, install_id: str) -> str:
         meta = self.installation_meta
@@ -180,6 +187,18 @@ def _detail_list_to_rows(detail: Any) -> tuple[dict[str, Any], ...]:
     return ()
 
 
+def _with_plug_lifetime_totals(
+    totals: EnergyTotalsSnapshot, plugs: tuple[PlugDevice, ...]
+) -> EnergyTotalsSnapshot:
+    """Prefer the lifetime counter in the plug list over the per-day history sum."""
+    by_mac = dict(totals.plug_energy_kwh_by_mac)
+    for plug in plugs:
+        lifetime = safe_float(plug.raw.get("energy"))
+        if lifetime is not None:
+            by_mac[plug.mac] = lifetime
+    return replace(totals, plug_energy_kwh_by_mac=by_mac)
+
+
 def build_installation_snapshot(raw: RawInstallFetches) -> JullixInstallationSnapshot:
     """Build snapshot from coordinator raw fetch bundle."""
     ps = PowerSummarySnapshot.from_api(raw.power_summary)
@@ -231,7 +250,7 @@ def build_installation_snapshot(raw: RawInstallFetches) -> JullixInstallationSna
     cost_savings = CostSavingsSnapshot.from_api(raw.cost_savings)
     cost_total = CostTotalSnapshot.from_api(raw.cost_total)
 
-    w_alarm = _unwrap(raw.weather_alarm)
+    w_alarm = unwrap_key(raw.weather_alarm, "meteo_alerts")
     stats_d = _unwrap(raw.statistics_energy_daily)
     stats_m = _unwrap(raw.statistics_energy_monthly)
     stats_y = _unwrap(raw.statistics_energy_yearly)
@@ -240,7 +259,7 @@ def build_installation_snapshot(raw: RawInstallFetches) -> JullixInstallationSna
     weather_f = _unwrap(raw.weather_forecast)
     hourly = _unwrap(raw.cost_hourly_price)
     cs_raw = _unwrap(raw.chargersession_raw)
-    inst_meta = _unwrap(raw.installation_meta)
+    inst_meta = unwrap_key(raw.installation_meta, "installation")
     algo_settings = _unwrap(raw.algorithm_settings)
     algo_results = _unwrap(raw.algorithm_results)
     algo_usage = _unwrap(raw.algorithm_usage)
@@ -253,7 +272,17 @@ def build_installation_snapshot(raw: RawInstallFetches) -> JullixInstallationSna
         charger_energies_by_mac=dict(raw.charger_energies_by_mac or {}),
         plug_energy_by_mac=dict(raw.plug_energy_by_mac or {}),
         solar_detail_raw=solar_detail.raw,
+        grid_detail_raw=grid_detail.raw,
     )
+    energy_totals = _with_plug_lifetime_totals(energy_totals, plugs)
+
+    charger_cars: dict[str, tuple[dict[str, Any], ...]] = {}
+    for mac, payload in (raw.charger_cars_by_mac or {}).items():
+        cars = unwrap_key(payload, "cars")
+        if isinstance(cars, list):
+            charger_cars[str(mac)] = tuple(
+                c for c in cars if isinstance(c, dict) and c.get("id") is not None
+            )
 
     return JullixInstallationSnapshot(
         power_summary=ps,
@@ -290,6 +319,9 @@ def build_installation_snapshot(raw: RawInstallFetches) -> JullixInstallationSna
         algorithm_usage=algo_usage,
         algorithm_pvpredict=algo_pvpredict,
         energy_totals=energy_totals,
+        algorithm_mode=_unwrap(raw.algorithm_mode),
+        captar_summary=_unwrap(raw.captar_summary),
+        charger_cars_by_mac=charger_cars,
         local_ems=LocalEmsSnapshot.empty(),
     )
 
@@ -341,6 +373,12 @@ def merge_local_snapshot(
         plug_energy_by_mac={},
         solar_detail_raw=solar.raw,
         local_meter_solar=local_data,
+        grid_detail_raw=platform.grid_detail.raw,
+    )
+    # The local API has no plug history: keep the totals from the cloud.
+    energy_totals = replace(
+        energy_totals,
+        plug_energy_kwh_by_mac=platform.energy_totals.plug_energy_kwh_by_mac,
     )
 
     return replace(

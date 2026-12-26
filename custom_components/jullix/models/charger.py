@@ -6,7 +6,12 @@ import logging
 from dataclasses import dataclass
 from typing import Any
 
-from .util import charger_display_name, charger_mac_from_dict, unwrap_data
+from .util import (
+    charger_display_name,
+    charger_mac_from_dict,
+    unwrap_data,
+    unwrap_key,
+)
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -78,6 +83,6 @@ def parse_chargers_list(data: Any) -> tuple[ChargerDevice, ...]:
 
 
 def parse_charger_control_payload(raw: Any) -> dict[str, Any]:
-    """Inner control dict for one MAC (unwrap data envelope)."""
-    data = unwrap_data(raw)
+    """Inner control dict for one MAC (unwrap data / control envelopes)."""
+    data = unwrap_key(raw, "control")
     return dict(data) if isinstance(data, dict) else {}

@@ -8,8 +8,10 @@ Display names come from [`strings.json`](../custom_components/jullix/strings.jso
 
 | Category | Examples | Gated by option? |
 |----------|----------|------------------|
-| Power summary | Grid import, solar production, home consumption, battery power (`summary_*`) | No |
-| Grid detail | Grid power, capacity tariff (captar) | No |
+| Power summary | Grid import, solar production, home consumption, battery, car, smart plug and heat pump power (`summary_*`; the last three only when present) | No |
+| Grid detail | Grid power, energy import/export, capacity tariff (captar), monthly peak | No |
+| Gas / water | Meter readings in m³ | No (created when the meter reports a value above 0) |
+| EMS mode | What the EMS is doing: idle, balancing, peak shaving, EV charging, … | No |
 | Solar / home detail | Detail solar power, detail home power | No |
 
 ## Battery
@@ -34,11 +36,26 @@ Metering entities use **hardcoded names** (`Meter {id}`) rather than `translatio
 | Category | Examples | Gated by option? |
 |----------|----------|------------------|
 | Charger power | Per-charger power | No |
-| Charger control | Charging switch, max power number, mode select | **Charger controls** option |
+| Charger control | Charging switch; mode and car selects; max power and energy to charge numbers | **Charger controls** option |
 | Charger extended | Status, energy today, events count | No option; created only when extended poll returns data |
 | Plug power | Per-plug power | No |
 | Plug energy today | Installation-level plug energy today | No |
-| Plug control | Plug on/off switch | **Smart plug switches** option |
+| Plug working mode | Monitor, eco, boiler, smart, dynamic (read-only) | No |
+| Plug control | Plug on/off switch, operation select (automatic / forced on / forced off) | **Smart plug switches** option |
+
+### How charger controls work
+
+Jullix chargers have no separate on/off setting: charging runs while a mode is active.
+
+- **Switch** — off stops charging. On resumes the last used mode, or the charger's default mode.
+- **Mode** — selecting a mode starts charging in it. While charging is off, the select shows the mode that switching on would use.
+- **Max power** — only used by *Max* mode.
+- **Energy to charge** — required by *Block* mode.
+- **Car** — the car the session is assigned to. Created when cars are linked to the charger in Jullix.
+
+Changing max power, energy or car while the charger is off never starts charging. The value is kept for the next session, but not across a Home Assistant restart.
+
+The plug switch shows the actual relay state. Turning it on or off overrides the plug's working mode; select **Automatic** on the operation select to hand control back to Jullix.
 
 ## Cost, statistics, and insights
 
@@ -56,7 +73,7 @@ Metering entities use **hardcoded names** (`Meter {id}`) rather than `translatio
 | Category | Examples | Gated by option? |
 |----------|----------|------------------|
 | Tariff / weather | Tariff, weather forecast, weather alarm | Tariff/weather fetches follow extended poll; entities created when data exists |
-| Algorithm | Optimization overview | Extended poll |
+| Algorithm | Optimization overview, optimizer mode (with `curtailment` attribute) | Extended poll |
 | Algorithm extended | Settings, results, usage, solar prediction | No option; created when extended poll returns data |
 
 ## Charge session and diagnostics
@@ -86,7 +103,6 @@ These mirror the local-only entity set from community integrations that poll `/a
 | Binary sensor | Peak tariff | **Cost and savings sensors** |
 | Binary sensor (local) | EV occupied, three phase, battery/solar fault | Local gateway host configured |
 | Button | Run hourly optimization | No (one per installation) |
-| Select | Tariff | **Cost and savings sensors** |
 | Switch / number / select | Charger and plug controls | Charger / plug control options |
 
 ## Related reading

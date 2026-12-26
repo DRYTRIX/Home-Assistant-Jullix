@@ -13,6 +13,7 @@ from .const import (
     API_PATH_ACTUAL_DETAIL,
     API_PATH_ACTUAL_METERING,
     API_PATH_ALGORITHM_FORCE,
+    API_PATH_ALGORITHM_MODE,
     API_PATH_ALGORITHM_OPTI,
     API_PATH_ALGORITHM_OVERVIEW,
     API_PATH_ALGORITHM_PVPREDICT,
@@ -20,7 +21,9 @@ from .const import (
     API_PATH_ALGORITHM_RUN_HOURLY,
     API_PATH_ALGORITHM_SETTINGS,
     API_PATH_ALGORITHM_USAGE,
+    API_PATH_CAPTAR_SUMMARY,
     API_PATH_CAR_BLOCK,
+    API_PATH_CHARGER_CARS,
     API_PATH_CHARGER_CONTROL,
     API_PATH_CHARGER_ENERGIES,
     API_PATH_CHARGER_EVENTS,
@@ -75,6 +78,21 @@ def _unwrap_list_payload(data: Any) -> Any:
     return data
 
 
+def build_form(payload: dict[str, Any]) -> aiohttp.FormData:
+    """Encode a payload as multipart/form-data, the body type Jullix writes expect.
+
+    ``None`` values are omitted; booleans are sent as ``true`` / ``false``.
+    """
+    form = aiohttp.FormData(default_to_multipart=True)
+    for key, value in payload.items():
+        if value is None:
+            continue
+        if isinstance(value, bool):
+            value = "true" if value else "false"
+        form.add_field(key, str(value))
+    return form
+
+
 def _normalize_device_list(data: Any, list_key: str) -> list[dict[str, Any]]:
     """Normalize charger/plug list responses (bare list, keyed list, or data envelope)."""
     payload = _unwrap_list_payload(data)
@@ -112,9 +130,14 @@ class JullixApiClient:
         path: str,
         *,
         optional_get: bool = False,
+        form: dict[str, Any] | None = None,
         **kwargs: Any,
     ) -> Any:
-        """Perform an API request with retries on transient failures."""
+        """Perform an API request with retries on transient failures.
+
+        ``form`` is sent as multipart/form-data and re-encoded for every attempt,
+        because an aiohttp ``FormData`` can only be consumed once.
+        """
         if self._session is None:
             connector = aiohttp.TCPConnector(
                 resolver=aiohttp.resolver.ThreadedResolver()
@@ -124,9 +147,14 @@ class JullixApiClient:
         url = f"{API_BASE_URL}{path}"
         headers = kwargs.pop("headers", {}) or {}
         headers.update(self._headers())
+        if form is not None:
+            # aiohttp must set this itself so that it includes the boundary.
+            headers.pop("Content-Type", None)
 
         last_error: BaseException | None = None
         for attempt in range(_MAX_ATTEMPTS):
+            if form is not None:
+                kwargs["data"] = build_form(form)
             try:
                 return await self._request_once(
                     method, url, headers, optional_get=optional_get, **kwargs
@@ -251,7 +279,22 @@ class JullixApiClient:
     async def set_charger_control(self, mac: str, payload: dict[str, Any]) -> dict[str, Any]:
         """Update charger control settings."""
         path = API_PATH_CHARGER_CONTROL.format(mac=mac)
-        return await self._request("PUT", path, json=payload)
+        return await self._request("PUT", path, form=payload)
+
+    async def get_charger_cars(self, mac: str) -> dict[str, Any]:
+        """Fetch the cars that may be selected on a charger."""
+        path = API_PATH_CHARGER_CARS.format(mac=mac)
+        return await self._request("GET", path, optional_get=True)
+
+    async def get_captar_summary(self, install_id: str) -> dict[str, Any]:
+        """Fetch capacity tariff summary (current quarter and monthly peak)."""
+        path = API_PATH_CAPTAR_SUMMARY.format(install_id=install_id)
+        return await self._request("GET", path, optional_get=True)
+
+    async def get_algorithm_mode(self, install_id: str) -> dict[str, Any]:
+        """Fetch the optimizer mode for the current hour or quarter."""
+        path = API_PATH_ALGORITHM_MODE.format(install_id=install_id)
+        return await self._request("GET", path, optional_get=True)
 
     async def get_plugs(self, install_id: str) -> list[dict[str, Any]]:
         """Fetch all plugs for an installation."""
@@ -262,7 +305,7 @@ class JullixApiClient:
     async def set_plug_control(self, mac: str, payload: dict[str, Any]) -> dict[str, Any]:
         """Send control command to plug."""
         path = API_PATH_PLUG_CONTROL.format(mac=mac)
-        return await self._request("PUT", path, json=payload)
+        return await self._request("PUT", path, form=payload)
 
     async def get_plug_energy(
         self, mac: str, year: int, month: int, day: int
@@ -329,7 +372,7 @@ class JullixApiClient:
     ) -> dict[str, Any]:
         """Force a command on the installation's gateway."""
         path = API_PATH_ALGORITHM_FORCE.format(install_id=install_id)
-        return await self._request("POST", path, json=payload)
+        return await self._request("POST", path, form=payload)
 
     async def get_algorithm_opti(self, install_id: str) -> dict[str, Any]:
         """Retrieve optimized model data for an installation."""
@@ -392,13 +435,13 @@ class JullixApiClient:
     ) -> dict[str, Any]:
         """Update tariff for an installation."""
         path = API_PATH_TARIFF.format(install_id=install_id)
-        return await self._request("PUT", path, json=payload)
+        return await self._request("PUT", path, form=payload)
 
     async def assign_chargersession(
         self, payload: dict[str, Any]
     ) -> dict[str, Any]:
         """Assign a charge session."""
-        return await self._request("PUT", API_PATH_CHARGERSESSION_ASSIGN, json=payload)
+        return await self._request("PUT", API_PATH_CHARGERSESSION_ASSIGN, form=payload)
 
     async def get_weather_forecast(self, install_id: str) -> dict[str, Any]:
         """Get weather forecast for an installation."""

@@ -11,6 +11,16 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
+from .controls import (
+    CHARGER_MODE_OFF,
+    PLUG_OFF,
+    PLUG_ON,
+    async_set_charger_mode,
+    async_write,
+    charger_state,
+    plug_is_on,
+    plug_sources,
+)
 from .const import DOMAIN, OPTION_ENABLE_CHARGER_CONTROL, OPTION_ENABLE_PLUG_CONTROL
 from .device_helpers import device_info_charger, device_info_plug, device_info_hub
 from .coordinator import JullixDataUpdateCoordinator
@@ -236,26 +246,30 @@ class JullixChargerSwitch(JullixSwitch):
     def _handle_coordinator_update(self) -> None:
         """Handle updated data from the coordinator."""
         snap = get_installation_snapshot(self.coordinator, self._install_id)
-        is_on = False
-        if self._charger_index < len(snap.chargers):
-            is_on = _is_enabled(snap.chargers[self._charger_index].raw)
-        if (
-            not is_on
-            and self._charger_index < len(snap.charger_detail_rows)
-        ):
-            is_on = _is_enabled(snap.charger_detail_rows[self._charger_index])
-        self._attr_is_on = is_on
+        state = charger_state(snap, self._charger_mac)
+        if state.mode is not None:
+            self._attr_is_on = state.active_mode is not None
+        else:
+            sources = [c.raw for c in snap.chargers if c.mac == self._charger_mac]
+            sources.extend(snap.charger_detail_rows[self._charger_index :][:1])
+            self._attr_is_on = any(_is_enabled(src) for src in sources)
         super()._handle_coordinator_update()
 
     async def async_turn_on(self, **kwargs: Any) -> None:
-        """Turn the charger on."""
-        await self._api_client.set_charger_control(self._charger_mac, {"enabled": True})
-        await self.coordinator.async_request_refresh()
+        """Resume charging in the last used (or default) mode."""
+        await async_set_charger_mode(
+            self.coordinator, self._api_client, self._install_id, self._charger_mac, None
+        )
 
     async def async_turn_off(self, **kwargs: Any) -> None:
-        """Turn the charger off."""
-        await self._api_client.set_charger_control(self._charger_mac, {"enabled": False})
-        await self.coordinator.async_request_refresh()
+        """Stop charging."""
+        await async_set_charger_mode(
+            self.coordinator,
+            self._api_client,
+            self._install_id,
+            self._charger_mac,
+            CHARGER_MODE_OFF,
+        )
 
 
 class JullixPlugSwitch(JullixSwitch):
@@ -290,27 +304,26 @@ class JullixPlugSwitch(JullixSwitch):
     def _handle_coordinator_update(self) -> None:
         """Handle updated data from the coordinator."""
         snap = get_installation_snapshot(self.coordinator, self._install_id)
-        is_on = False
-        if self._plug_index < len(snap.plugs):
-            is_on = _is_enabled(snap.plugs[self._plug_index].raw)
-        if not is_on and self._plug_index < len(snap.plug_detail_rows):
-            is_on = _is_enabled(snap.plug_detail_rows[self._plug_index])
-        self._attr_is_on = is_on
+        self._attr_is_on = plug_is_on(*plug_sources(snap, self._plug_mac))
         super()._handle_coordinator_update()
 
-    async def async_turn_on(self, **kwargs: Any) -> None:
-        """Turn the plug on."""
-        await self._api_client.set_plug_control(self._plug_mac, {"enabled": True})
+    async def _send(self, command: int) -> None:
+        await async_write(
+            self._api_client.set_plug_control(self._plug_mac, {"cmd": command})
+        )
         await self.coordinator.async_request_refresh()
 
+    async def async_turn_on(self, **kwargs: Any) -> None:
+        """Force the plug on."""
+        await self._send(PLUG_ON)
+
     async def async_turn_off(self, **kwargs: Any) -> None:
-        """Turn the plug off."""
-        await self._api_client.set_plug_control(self._plug_mac, {"enabled": False})
-        await self.coordinator.async_request_refresh()
+        """Force the plug off."""
+        await self._send(PLUG_OFF)
 
 
 def _is_enabled(obj: dict[str, Any]) -> bool:
-    """Extract enabled/on state from device dict (API uses 'active' for chargers)."""
+    """Fallback on/off state for chargers that do not report a mode."""
     if obj.get("active") is True:
         return True
     if obj.get("enabled") is True:
