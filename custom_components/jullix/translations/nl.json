@@ -1,0 +1,563 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Verbinden met Jullix",
+        "description": "Vul je API-token in uit Mijn Jullix → Profiel → API-tokens. We controleren het en tonen je installaties.",
+        "data": {
+          "api_token": "API-token"
+        },
+        "data_description": {
+          "api_token": "Plak de JWT uit het Jullix-portaal (behandel het als een wachtwoord)."
+        }
+      },
+      "validate_token": {
+        "title": "Je account wordt gecontroleerd"
+      },
+      "installations": {
+        "title": "Selecteer installatie(s)",
+        "description": "We hebben {count} installatie(s) gevonden. Kies er minstens één om aan Home Assistant toe te voegen.",
+        "data": {
+          "install_ids": "Installaties"
+        },
+        "data_description": {
+          "install_ids": "Je kunt meerdere locaties selecteren als je account er meer dan één heeft."
+        }
+      },
+      "local": {
+        "title": "Jullix-Direct (optioneel)",
+        "description": "Heb je een lokaal Jullix-toestel op je netwerk, dan kun je het toevoegen voor snellere updates, samengevoegd met de cloudgegevens. Laat het veld leeg om over te slaan; alleen de cloud werkt ook prima.",
+        "data": {
+          "local_host": "Lokale hostnaam of IP-adres"
+        },
+        "data_description": {
+          "local_host": "Voorbeeld: jullix.local of 192.168.1.50. Leeg = lokale verbinding overslaan."
+        }
+      },
+      "reauth": {
+        "title": "API-token vernieuwen",
+        "description": "Je Jullix-API-token is ongeldig of verlopen. Maak een nieuw token aan in Mijn Jullix → Profiel → API-tokens en plak het hieronder.",
+        "data": {
+          "api_token": "Nieuw API-token"
+        }
+      }
+    },
+    "progress": {
+      "validate_token": "Verbinding maken met Jullix en je installaties laden…"
+    },
+    "error": {
+      "invalid_token": "Vul je API-token in.",
+      "invalid_auth": "Het API-token is geweigerd. Maak een nieuw token aan in Mijn Jullix → Profiel → API-tokens.",
+      "cannot_connect": "Jullix is niet bereikbaar. Controleer je internetverbinding en probeer het opnieuw.",
+      "no_installations": "Dit account heeft nog geen installaties in Jullix.",
+      "no_installations_selected": "Selecteer minstens één installatie om verder te gaan.",
+      "local_connection_failed": "Het lokale Jullix-toestel is niet bereikbaar. Controleer de hostnaam of het IP-adres en of het toestel op je netwerk zit."
+    },
+    "abort": {
+      "already_configured": "Dit Jullix-account is al geconfigureerd.",
+      "reauth_successful": "API-token bijgewerkt. De integratie wordt opnieuw geladen.",
+      "not_jullix": "Het gevonden toestel lijkt geen Jullix-systeem te zijn."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Jullix-opties",
+        "description": "Stel in hoe vaak gegevens worden vernieuwd en welke functies entiteiten aanmaken. Opties uitzetten geeft minder entiteiten en iets minder API-verkeer.",
+        "data": {
+          "update_interval": "Verversingsinterval (seconden)",
+          "enable_cost": "Sensoren voor kosten en besparingen",
+          "enable_statistics": "Sensoren voor energiestatistieken (dag / maand / jaar)",
+          "enable_charger_control": "Laadpaalbediening (schakelaar, modus, maximaal vermogen)",
+          "enable_plug_control": "Bediening van slimme stekkers",
+          "use_local": "Lokale Jullix-Direct-gegevens samenvoegen indien ingesteld",
+          "enable_insights": "Sensoren voor energie-inzichten (zelfverbruik, zonnebenutting, netaandeel)",
+          "enable_events": "Home Assistant-events sturen bij wijzigingen van laadpaal, batterij en net",
+          "enable_adaptive_polling": "Sneller verversen tijdens laden of bij veel net-/batterijactiviteit",
+          "enable_charger_session": "Sensoren voor laadsessies en laadadvies (extra API-verkeer)",
+          "enable_session_history": "Kort sessielogboek bewaren in Home Assistant",
+          "enable_census": "Anonieme gebruiksstatistieken delen"
+        },
+        "data_description": {
+          "update_interval": "Hoe vaak Home Assistant gegevens bij Jullix ophaalt (30–300 seconden). Lager reageert sneller; hoger geeft minder belasting.",
+          "enable_cost": "Voegt sensoren toe voor besparingen en kosten in EUR (indien beschikbaar in je account).",
+          "enable_statistics": "Voegt energiestatistieken toe als die in je Jullix-account actief zijn. Meer entiteiten en meer gegevens per update.",
+          "enable_charger_control": "Maakt laadpalen bedienbaar. Iedereen die Home Assistant kan gebruiken, kan dan het laden starten of stoppen; schakel uit als je dat niet wilt.",
+          "enable_plug_control": "Maakt slimme stekkers bedienbaar. Schakel uit als stekkers niet vanuit Home Assistant bediend mogen worden.",
+          "use_local": "Als er bij de installatie een lokale host is ingesteld, worden live gegevens van je Jullix-Direct-toestel samengevoegd met de cloudgegevens van de eerste installatie. Het lokale toestel moet bereikbaar zijn.",
+          "enable_insights": "Momentane schattingen in % op basis van het actuele vermogen (niet hetzelfde als gemeten zelfverbruik in kWh).",
+          "enable_events": "Trigger voor automatiseringen: jullix_event met een veld type (bijv. charger_started).",
+          "enable_adaptive_polling": "Gebruikt een interval van 30 s bij activiteit, anders het gekozen interval.",
+          "enable_charger_session": "Haalt de laadsessies van de installatie op bij uitgebreide verversingen.",
+          "enable_session_history": "Bewaart de laatste 50 sessies in de configuratieopslag (optioneel).",
+          "enable_census": "Stuurt een anonieme melding (versie, platform, actieve functies, globaal aantal locaties). Geen tokens, hostnamen of installatie-ID's. Standaard aan; zet uit om niet deel te nemen."
+        }
+      }
+    }
+  },
+  "services": {
+    "set_charger_control": {
+      "name": "Laadpaal aansturen",
+      "description": "Start of stop het laden, of wijzig de laadmodus en de instellingen ervan voor één laadpaal.",
+      "fields": {
+        "installation_id": {
+          "name": "Installatie-ID",
+          "description": "Het Jullix-installatie-ID (zoals in je Jullix-app of -portaal)."
+        },
+        "charger_mac": {
+          "name": "MAC van de laadpaal",
+          "description": "Identificatie van de laadpaal (MAC of ID zoals in Jullix)."
+        },
+        "enabled": {
+          "name": "Ingeschakeld",
+          "description": "Uit stopt het laden. Aan start het in de opgegeven modus, of in de laatst gebruikte modus."
+        },
+        "mode": {
+          "name": "Modus",
+          "description": "Laadmodus: eco, turbo, max of block."
+        },
+        "max_power": {
+          "name": "Maximaal vermogen",
+          "description": "Laadvermogen in kW (1,4–22). Wordt alleen in de modus max gebruikt."
+        },
+        "energy_to_charge": {
+          "name": "Te laden energie",
+          "description": "Te laden energie in kWh. Verplicht voor de modus block."
+        },
+        "car_id": {
+          "name": "Auto-ID",
+          "description": "Auto waaraan de sessie wordt toegewezen. Standaard de al gekozen auto."
+        }
+      }
+    },
+    "run_algorithm_hourly": {
+      "name": "Uuroptimalisatie uitvoeren",
+      "description": "Start het uurlijkse optimalisatiealgoritme van Jullix voor een installatie.",
+      "fields": {
+        "installation_id": {
+          "name": "Installatie-ID",
+          "description": "Het Jullix-installatie-ID."
+        }
+      }
+    },
+    "assign_chargersession": {
+      "name": "Laadsessie toewijzen",
+      "description": "Wijst een auto toe aan een laadsessie.",
+      "fields": {
+        "installation_id": {
+          "name": "Installatie-ID",
+          "description": "Het Jullix-installatie-ID."
+        },
+        "session_id": {
+          "name": "Sessie-ID",
+          "description": "De toe te wijzen laadsessie."
+        },
+        "charger_mac": {
+          "name": "MAC van de laadpaal",
+          "description": "Niet meer gebruikt: de laadpaal volgt uit de sessie."
+        },
+        "car_id": {
+          "name": "Auto-ID",
+          "description": "ID van de auto die geladen werd."
+        }
+      }
+    },
+    "force_algorithm_command": {
+      "name": "Algoritmecommando forceren",
+      "description": "Overschrijft de automatische sturing op de Jullix-gateway. Jullix staat dit alleen toe voor beheerders.",
+      "fields": {
+        "installation_id": {
+          "name": "Installatie-ID",
+          "description": "Het Jullix-installatie-ID."
+        },
+        "command": {
+          "name": "Commando",
+          "description": "Naam van het eigen commando. Vereist een commandowaarde."
+        },
+        "command_value": {
+          "name": "Commandowaarde",
+          "description": "Waarde voor het eigen commando."
+        },
+        "inverter_power": {
+          "name": "Omvormervermogen",
+          "description": "Handmatige instelling voor het omvormervermogen."
+        },
+        "curtail_power": {
+          "name": "Afregelvermogen",
+          "description": "Handmatige instelling voor het afregelvermogen."
+        },
+        "charger_current": {
+          "name": "Laadstroom",
+          "description": "Handmatige instelling voor de laadstroom in A."
+        },
+        "charger_three_phase": {
+          "name": "Driefasig laden",
+          "description": "Handmatige instelling voor driefasig laden."
+        }
+      }
+    },
+    "update_tariff": {
+      "name": "Tarief bijwerken",
+      "description": "Niet meer ondersteund: geeft altijd een foutmelding met uitleg. Beheer tarieven in het Jullix-portaal.",
+      "fields": {
+        "installation_id": {
+          "name": "Installatie-ID",
+          "description": "Het Jullix-installatie-ID."
+        },
+        "tariff": {
+          "name": "Tarief",
+          "description": "Niet meer gebruikt."
+        }
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "summary_grid_import": {
+        "name": "Netafname"
+      },
+      "summary_solar_production": {
+        "name": "Zonneproductie"
+      },
+      "summary_home_consumption": {
+        "name": "Huisverbruik"
+      },
+      "summary_battery_power": {
+        "name": "Batterijvermogen"
+      },
+      "summary_car_power": {
+        "name": "Laadvermogen auto"
+      },
+      "summary_plug_power": {
+        "name": "Vermogen slimme stekkers"
+      },
+      "summary_heatpump_power": {
+        "name": "Vermogen warmtepomp"
+      },
+      "ems_mode": {
+        "name": "EMS-modus",
+        "state": {
+          "optimizer": "Optimizer",
+          "idle": "Inactief",
+          "balancing": "Balanceren",
+          "peak_shaving": "Piekafvlakking",
+          "force_charge": "Geforceerd batterij laden",
+          "ev_charging": "Auto laden",
+          "ev_charging_block": "Auto laden (blok)",
+          "optimizer_imbalance": "Optimizer (onbalans)"
+        }
+      },
+      "optimizer_mode": {
+        "name": "Optimizermodus",
+        "state": {
+          "balancing": "Balanceren",
+          "export_only": "Enkel injectie",
+          "discharge": "Ontladen",
+          "charge": "Laden",
+          "curtailment": "Afregelen",
+          "peak_shaving": "Piekafvlakking",
+          "no_export": "Geen injectie",
+          "charge_no_export": "Laden (geen injectie)",
+          "import_only": "Enkel afname",
+          "no_charge_no_export": "Geen injectie (niet laden)",
+          "charge_import_only": "Laden (enkel afname)"
+        }
+      },
+      "captar_monthly_peak": {
+        "name": "Maandpiek"
+      },
+      "gas": {
+        "name": "Gas"
+      },
+      "water": {
+        "name": "Water"
+      },
+      "plug_mode": {
+        "name": "Werkingsmodus",
+        "state": {
+          "monitoring": "Monitor",
+          "eco": "Eco",
+          "boiler": "Boiler",
+          "smart": "Smart",
+          "dynamic": "Dynamisch"
+        }
+      },
+      "detail_solar_power": {
+        "name": "Zonnevermogen"
+      },
+      "solar_production_energy": {
+        "name": "Opgewekte zonne-energie"
+      },
+      "detail_home_power": {
+        "name": "Verbruiksvermogen"
+      },
+      "grid_power": {
+        "name": "Netvermogen"
+      },
+      "grid_energy_import": {
+        "name": "Energie van het net"
+      },
+      "grid_energy_export": {
+        "name": "Energie naar het net"
+      },
+      "capacity_tariff": {
+        "name": "Capaciteitstarief"
+      },
+      "battery_state_of_charge": {
+        "name": "Laadtoestand"
+      },
+      "battery_power": {
+        "name": "Vermogen"
+      },
+      "battery_energy_charged": {
+        "name": "Geladen energie"
+      },
+      "battery_energy_discharged": {
+        "name": "Ontladen energie"
+      },
+      "battery_voltage": {
+        "name": "Spanning"
+      },
+      "local_grid_power_in": {
+        "name": "Vermogen van het net"
+      },
+      "local_grid_power_out": {
+        "name": "Vermogen naar het net"
+      },
+      "local_net_power": {
+        "name": "Nettovermogen"
+      },
+      "local_energy_import_t1": {
+        "name": "Energieafname T1"
+      },
+      "local_energy_import_t2": {
+        "name": "Energieafname T2"
+      },
+      "local_energy_export_t1": {
+        "name": "Energie-injectie T1"
+      },
+      "local_energy_export_t2": {
+        "name": "Energie-injectie T2"
+      },
+      "local_voltage_l1": {
+        "name": "Spanning L1"
+      },
+      "local_voltage_l2": {
+        "name": "Spanning L2"
+      },
+      "local_voltage_l3": {
+        "name": "Spanning L3"
+      },
+      "local_water_usage": {
+        "name": "Waterverbruik"
+      },
+      "local_ev_battery_soc": {
+        "name": "Laadtoestand autobatterij"
+      },
+      "local_ev_charger_temperature": {
+        "name": "Temperatuur laadpaal"
+      },
+      "local_ev_max_current": {
+        "name": "Maximale laadstroom"
+      },
+      "local_charger_state": {
+        "name": "Toestand laadpaal"
+      },
+      "charger_power": {
+        "name": "Vermogen"
+      },
+      "charger_status": {
+        "name": "Status"
+      },
+      "charger_energy_today": {
+        "name": "Energie vandaag"
+      },
+      "charger_energy_total": {
+        "name": "Totale energie"
+      },
+      "charger_events": {
+        "name": "Gebeurtenissen vandaag"
+      },
+      "algorithm_settings": {
+        "name": "Optimizerinstellingen"
+      },
+      "algorithm_results": {
+        "name": "Optimalisatieresultaten"
+      },
+      "algorithm_usage": {
+        "name": "Verbruiksmodel"
+      },
+      "algorithm_pvpredict": {
+        "name": "Zonnevoorspelling"
+      },
+      "plug_power": {
+        "name": "Vermogen"
+      },
+      "plug_energy": {
+        "name": "Energie"
+      },
+      "plug_energy_today": {
+        "name": "Energie stekkers vandaag"
+      },
+      "statistics_energy_daily": {
+        "name": "Energie per dag"
+      },
+      "statistics_energy_monthly": {
+        "name": "Energie per maand"
+      },
+      "statistics_energy_yearly": {
+        "name": "Energie per jaar"
+      },
+      "weather_alarm": {
+        "name": "Weeralarm"
+      },
+      "tariff": {
+        "name": "Tarief"
+      },
+      "optimization": {
+        "name": "Optimalisatie"
+      },
+      "weather_forecast": {
+        "name": "Weer"
+      },
+      "cost_savings": {
+        "name": "Besparing"
+      },
+      "cost_total_line": {
+        "name": "Totale kosten"
+      },
+      "cost_total_cost_line": {
+        "name": "Totale kosten"
+      },
+      "cost_month_total": {
+        "name": "Kosten deze maand"
+      },
+      "connection_health": {
+        "name": "Verbindingsstatus"
+      },
+      "api_latency": {
+        "name": "API-reactietijd"
+      },
+      "last_successful_update": {
+        "name": "Laatste geslaagde update"
+      },
+      "insight_self_consumption": {
+        "name": "Zelfverbruik"
+      },
+      "insight_solar_utilization": {
+        "name": "Zonnebenutting"
+      },
+      "insight_grid_dependency": {
+        "name": "Netafhankelijkheid"
+      },
+      "statistics_energy_7d": {
+        "name": "Energie laatste 7 dagen"
+      },
+      "recommended_charge_time": {
+        "name": "Aanbevolen laadtijd"
+      },
+      "cheap_energy_window": {
+        "name": "Goedkope periode"
+      },
+      "current_hour_price": {
+        "name": "Prijs huidig uur"
+      },
+      "charger_session_id": {
+        "name": "Actieve laadsessie"
+      },
+      "charger_session_energy": {
+        "name": "Energie sessie"
+      },
+      "charger_session_cost_estimate": {
+        "name": "Geschatte kosten sessie"
+      },
+      "charging_suggestion": {
+        "name": "Laadadvies"
+      },
+      "last_session_energy": {
+        "name": "Energie laatste sessie"
+      },
+      "last_session_id": {
+        "name": "ID laatste sessie"
+      }
+    },
+    "binary_sensor": {
+      "peak_tariff": {
+        "name": "Piektarief"
+      },
+      "local_ev_charger_occupied": {
+        "name": "Laadpaal bezet"
+      },
+      "local_ev_three_phase_active": {
+        "name": "Driefasig laden actief"
+      },
+      "local_battery_fault": {
+        "name": "Batterijfout"
+      },
+      "local_solar_fault": {
+        "name": "Fout zonne-installatie"
+      }
+    },
+    "switch": {
+      "charger_charging": {
+        "name": "Laden"
+      },
+      "plug_switch": {
+        "name": "Schakelaar"
+      }
+    },
+    "number": {
+      "charger_max_power": {
+        "name": "Maximaal vermogen"
+      },
+      "charger_energy_to_charge": {
+        "name": "Te laden energie"
+      }
+    },
+    "select": {
+      "charger_mode": {
+        "name": "Modus",
+        "state": {
+          "eco": "Eco",
+          "turbo": "Turbo",
+          "max": "Max",
+          "block": "Blok"
+        }
+      },
+      "charger_car": {
+        "name": "Auto"
+      },
+      "plug_operation": {
+        "name": "Bediening",
+        "state": {
+          "auto": "Automatisch",
+          "on": "Geforceerd aan",
+          "off": "Geforceerd uit"
+        }
+      }
+    },
+    "button": {
+      "run_algorithm_hourly": {
+        "name": "Uuroptimalisatie uitvoeren"
+      }
+    }
+  },
+  "issues": {
+    "auth_failed": {
+      "title": "Jullix-API-token ongeldig of verlopen",
+      "description": "Aanmelden mislukt voor installatie(s): {installations}. Vernieuw je API-token om de cloudgegevens te herstellen."
+    },
+    "api_failure": {
+      "title": "Updates van de Jullix-API mislukken",
+      "description": "Herhaaldelijk mislukte updates voor installatie(s): {installations}. De integratie toont de laatst bekende goede gegevens."
+    },
+    "local_unreachable": {
+      "title": "Lokaal EMS Jullix-Direct niet bereikbaar",
+      "description": "Lokaal samenvoegen staat aan, maar het Jullix-Direct-toestel is niet bereikbaar. De cloudgegevens worden nog gebruikt."
+    },
+    "cloud_charger_unavailable": {
+      "title": "Laadpaal niet bedienbaar via de Jullix-cloud",
+      "description": "Installatie(s) {installations} melden laadpaalgegevens (lokaal EMS en/of detailgegevens), maar de laadpalenlijst in de cloud is leeg. De bediening (schakelaar, modus, maximaal vermogen) wordt niet aangemaakt en set_charger_control geeft INVALID_MAC tot Jullix de laadpaal via de cloud-API beschikbaar maakt. Sommige door Eneco beheerde laadpalen zijn zichtbaar in het portaal, maar niet via de cloud bedienbaar."
+    }
+  }
+}

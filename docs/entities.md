@@ -53,7 +53,7 @@ Jullix chargers have no separate on/off setting: charging runs while a mode is a
 - **Energy to charge** — required by *Block* mode.
 - **Car** — the car the session is assigned to. Created when cars are linked to the charger in Jullix.
 
-Changing max power, energy or car while the charger is off never starts charging. The value is kept for the next session, but not across a Home Assistant restart.
+Changing max power, energy or car while the charger is off never starts charging. The value is kept for the next session, also after a Home Assistant restart.
 
 The plug switch shows the actual relay state. Turning it on or off overrides the plug's working mode; select **Automatic** on the operation select to hand control back to Jullix.
 

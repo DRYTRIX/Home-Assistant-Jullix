@@ -41,6 +41,8 @@ _LOGGER = logging.getLogger(__name__)
 
 _DETAIL_TYPES = ("battery", "solar", "grid", "home", "plug", "charger", "metering")
 _FETCH_CONCURRENCY = 4
+# How long a refresh waits for an endpoint that can stall for a minute.
+_SLOW_FETCH_WAIT_S = 10
 
 
 def _keep_known_totals(
@@ -121,6 +123,9 @@ class JullixDataUpdateCoordinator(DataUpdateCoordinator[dict[str, JullixInstalla
         self.entity_discovery: Any = None
         # Per-charger choices for the next session (see controls.ChargerPrefs).
         self.charger_prefs: dict[str, Any] = {}
+        self.charger_prefs_store: Any = None
+        self._slow_tasks: dict[str, asyncio.Task[Any]] = {}
+        self._slow_results: dict[str, Any] = {}
         if self._use_local and local_host:
             from .local_client import JullixLocalClient
 
@@ -140,6 +145,28 @@ class JullixDataUpdateCoordinator(DataUpdateCoordinator[dict[str, JullixInstalla
     async def _limited(self, coro: Coroutine[Any, Any, Any]) -> Any:
         async with self._sem:
             return await coro
+
+    async def _fetch_slow(
+        self, key: str, fetch: Callable[[], Coroutine[Any, Any, Any]]
+    ) -> Any:
+        """Fetch without letting a stalled endpoint hold up the refresh.
+
+        A request that takes too long continues in the background. Until it is done
+        the previous result is used, and a later refresh picks up the new one. Only the
+        first request is waited for in full, because entities are created from it.
+        """
+        first = key not in self._slow_results
+        task = self._slow_tasks.get(key)
+        if task is None:
+            task = self._slow_tasks[key] = asyncio.create_task(fetch())
+        await asyncio.wait({task}, timeout=None if first else _SLOW_FETCH_WAIT_S)
+        if not task.done():
+            _LOGGER.debug("Still waiting for %s; using the previous result", key)
+            return self._slow_results[key]
+        del self._slow_tasks[key]
+        self._slow_results[key] = None
+        self._slow_results[key] = task.result()
+        return self._slow_results[key]
 
     async def _async_update_data(self) -> dict[str, JullixInstallationSnapshot]:
         """Fetch data from the API for all installations."""
@@ -492,7 +519,10 @@ class JullixDataUpdateCoordinator(DataUpdateCoordinator[dict[str, JullixInstalla
             if self._enable_cost:
                 ext_coros.extend(
                     [
-                        self._limited(self._api_client.get_cost_savings(install_id)),
+                        self._fetch_slow(
+                            f"cost_savings_{install_id}",
+                            lambda: self._api_client.get_cost_savings(install_id),
+                        ),
                         self._limited(
                             self._api_client.get_cost_total(
                                 install_id, today.year, today.month
@@ -679,6 +709,9 @@ class JullixDataUpdateCoordinator(DataUpdateCoordinator[dict[str, JullixInstalla
 
     async def async_shutdown(self) -> None:
         """Release resources (e.g. local client session). Call on config entry unload."""
+        for task in self._slow_tasks.values():
+            task.cancel()
+        self._slow_tasks.clear()
         if self._local_client:
             await self._local_client.close()
             self._local_client = None

@@ -1,0 +1,77 @@
+blueprint:
+  name: Jullix monthly peak warning
+  description: >-
+    Run actions, such as a notification, when the current quarter-hour comes close to
+    your highest peak this month, which sets the capacity tariff.
+  domain: automation
+  source_url: https://github.com/DRYTRIX/Home-Assistant-Jullix/blob/main/blueprints/automation/jullix/monthly_peak_warning.yaml
+  input:
+    current_quarter:
+      name: Current quarter-hour
+      description: The "Capacity tariff" sensor.
+      selector:
+        entity:
+          filter:
+            - integration: jullix
+              domain: sensor
+              device_class: power
+    monthly_peak:
+      name: Monthly peak
+      description: The "Monthly peak" sensor.
+      selector:
+        entity:
+          filter:
+            - integration: jullix
+              domain: sensor
+              device_class: power
+    minimum_peak:
+      name: Minimum peak
+      description: >-
+        Never warn below this level. In Flanders at least 2500 W is always billed.
+      default: 2500
+      selector:
+        number:
+          min: 0
+          max: 50000
+          step: 100
+          mode: box
+          unit_of_measurement: W
+    percentage:
+      name: Warn at
+      description: Percentage of the peak at which to warn.
+      default: 90
+      selector:
+        number:
+          min: 50
+          max: 100
+          unit_of_measurement: "%"
+    warning_actions:
+      name: Actions
+      description: >-
+        What to do. The variables current_power and peak_power (W) can be used in
+        templates.
+      selector:
+        action:
+
+mode: single
+
+trigger_variables:
+  current_quarter: !input current_quarter
+  monthly_peak: !input monthly_peak
+  minimum_peak: !input minimum_peak
+  percentage: !input percentage
+
+triggers:
+  - trigger: template
+    value_template: >-
+      {{ states(current_quarter) | float(0) >=
+         [states(monthly_peak) | float(0), minimum_peak | float] | max
+         * percentage | float / 100 }}
+
+variables:
+  current_quarter: !input current_quarter
+  monthly_peak: !input monthly_peak
+  current_power: "{{ states(current_quarter) | float(0) | round(0) }}"
+  peak_power: "{{ states(monthly_peak) | float(0) | round(0) }}"
+
+actions: !input warning_actions

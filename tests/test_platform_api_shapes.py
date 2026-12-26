@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from datetime import datetime, timezone
 
 import pytest
@@ -9,7 +10,11 @@ from aiohttp import web
 
 from custom_components.jullix import api as api_module
 from custom_components.jullix.api import JullixApiClient
-from custom_components.jullix.coordinator import _keep_known_totals
+from custom_components.jullix import coordinator as coordinator_module
+from custom_components.jullix.coordinator import (
+    JullixDataUpdateCoordinator,
+    _keep_known_totals,
+)
 from custom_components.jullix.derived import parse_chargersession, parse_hourly_tariff
 from custom_components.jullix.models import (
     RawInstallFetches,
@@ -175,3 +180,30 @@ def test_totals_between_extended_polls():
     assert (kept.grid_import_kwh, kept.solar_production_kwh) == (2.0, 5.0)
     assert kept.charger_energy_kwh_by_mac == {"c": 3.0}
     assert kept.plug_energy_kwh_by_mac == {"p": 1.1}
+
+
+async def test_stalled_request_does_not_hold_up_a_refresh(monkeypatch):
+    """The previous result is used until the request that hangs has finished."""
+    monkeypatch.setattr(coordinator_module, "_SLOW_FETCH_WAIT_S", 0.01)
+    coordinator = object.__new__(JullixDataUpdateCoordinator)
+    coordinator._slow_tasks, coordinator._slow_results = {}, {}
+    release = asyncio.Event()
+    calls = []
+
+    async def fetch():
+        calls.append(1)
+        if len(calls) == 2:
+            await release.wait()
+        if len(calls) == 3:
+            raise RuntimeError("down")
+        return len(calls)
+
+    assert await coordinator._fetch_slow("k", fetch) == 1
+    assert await coordinator._fetch_slow("k", fetch) == 1  # hangs
+    assert await coordinator._fetch_slow("k", fetch) == 1  # no second request
+    assert len(calls) == 2
+    release.set()
+    assert await coordinator._fetch_slow("k", fetch) == 2
+    with pytest.raises(RuntimeError):
+        await coordinator._fetch_slow("k", fetch)
+    assert await coordinator._fetch_slow("k", fetch) == 4

@@ -88,11 +88,18 @@ automation:
 
 ### Example: charge when electricity is cheap
 
-Use the **Current hour price** or **Cheap energy window** sensors (requires **Cost and savings sensors** in options), or combine with tariff helpers from the cost sensors.
+Use the **Current hour price** or **Cheap energy window** sensors (requires **Cost and savings sensors** in options), or import the `charge_when_cheap` blueprint below.
 
 ## Blueprints
 
-See [`blueprints/automation/jullix/notify_grid_outage.yaml`](../blueprints/automation/jullix/notify_grid_outage.yaml) for a starter grid-outage notification.
+| Blueprint | What it does | |
+|-----------|--------------|---|
+| [`charge_when_cheap`](../blueprints/automation/jullix/charge_when_cheap.yaml) | Charge while the electricity price is below a limit. Needs **Cost and savings sensors**. | [Import](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FDRYTRIX%2FHome-Assistant-Jullix%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fjullix%2Fcharge_when_cheap.yaml) |
+| [`monthly_peak_warning`](../blueprints/automation/jullix/monthly_peak_warning.yaml) | Warn when the current quarter-hour comes close to the monthly peak. | [Import](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FDRYTRIX%2FHome-Assistant-Jullix%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fjullix%2Fmonthly_peak_warning.yaml) |
+| [`solar_surplus_switch`](../blueprints/automation/jullix/solar_surplus_switch.yaml) | Turn a switch on while exporting solar power and off when importing. | [Import](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FDRYTRIX%2FHome-Assistant-Jullix%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fjullix%2Fsolar_surplus_switch.yaml) |
+| [`notify_grid_outage`](../blueprints/automation/jullix/notify_grid_outage.yaml) | Send a notification on a grid outage event. | [Import](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FDRYTRIX%2FHome-Assistant-Jullix%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fjullix%2Fnotify_grid_outage.yaml) |
+
+With the *Block* mode, set **Energy to charge** before you use `charge_when_cheap`.
 
 ## Services vs buttons
 

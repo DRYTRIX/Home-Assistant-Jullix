@@ -121,6 +121,71 @@ async def test_get_history_battery_energy(api_client, install_id):
     assert data is not None
 
 
+@pytest.fixture
+async def live_snapshot(api_client, install_id):
+    """Snapshot built from the live responses that the entities depend on."""
+    from custom_components.jullix.models import (
+        RawInstallFetches,
+        build_installation_snapshot,
+    )
+
+    chargers = await api_client.get_chargers(install_id)
+    macs = [c["id"] for c in chargers if c.get("id")]
+    raw = {
+        "power_summary": await api_client.get_power_summary(install_id),
+        "detail_grid": await api_client.get_actual_detail(install_id, "grid"),
+        "installation_meta": await api_client.get_installation(install_id),
+        "tariff": await api_client.get_tariff(install_id),
+        "algorithm_mode": await api_client.get_algorithm_mode(install_id),
+        "captar_summary": await api_client.get_captar_summary(install_id),
+        "chargers_response": chargers,
+        "charger_control_by_mac": {
+            m: await api_client.get_charger_control(m) for m in macs
+        },
+        "charger_cars_by_mac": {m: await api_client.get_charger_cars(m) for m in macs},
+    }
+    await api_client.close()
+    return raw, build_installation_snapshot(RawInstallFetches(**raw))
+
+
+def _check(ok, message):
+    """Fail without printing values: CI logs are public and this is account data."""
+    if not ok:
+        pytest.fail(message, pytrace=False)
+
+
+@pytest.mark.asyncio
+async def test_live_responses_are_understood(live_snapshot):
+    """A response that contains data must also give the entities a value.
+
+    Endpoints without data are skipped, as not every installation has every device.
+    """
+    from custom_components.jullix.controls import charger_state
+    from custom_components.jullix.models.ems import (
+        EMS_MODES,
+        OPTIMIZER_MODES,
+        captar_peak_watts,
+        optimizer_mode_number,
+    )
+
+    raw, snap = live_snapshot
+    _check(snap.power_summary.power_watts("grid") is not None, "no grid power")
+    if raw["installation_meta"]:
+        named = snap.installation_display_name("unnamed") != "unnamed"
+        _check(named, "installation name not found")
+    if raw["captar_summary"]:
+        _check(captar_peak_watts(snap) is not None, "monthly peak not found")
+    if raw["algorithm_mode"]:
+        known = optimizer_mode_number(snap) in OPTIMIZER_MODES
+        _check(known, "optimizer mode missing or unknown")
+    ems_mode = snap.power_summary.extra.get("mode")
+    _check(ems_mode in (None, "unknown", *EMS_MODES), "unknown EMS mode")
+    for charger in snap.chargers:
+        if raw["charger_control_by_mac"].get(charger.mac):
+            mode = charger_state(snap, charger.mac).mode
+            _check(mode is not None, "charger mode missing or unknown")
+
+
 @pytest.mark.asyncio
 async def test_close_session(api_client):
     """Live API: client can close without error."""

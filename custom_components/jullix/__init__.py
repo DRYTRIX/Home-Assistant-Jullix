@@ -165,6 +165,7 @@ def _remove_obsolete_entities(hass: HomeAssistant, install_ids: list[str]) -> No
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Set up Jullix from a config entry."""
+    from .charger_prefs_store import ChargerPrefsStore
     from .coordinator import JullixDataUpdateCoordinator
     from .entity_discovery import JullixEntityDiscovery
     from .repairs import JullixRepairsManager
@@ -211,6 +212,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         session_history=session_hist,
         on_auth_error=_trigger_reauth,
     )
+
+    coordinator.charger_prefs_store = ChargerPrefsStore(hass, entry.entry_id)
+    coordinator.charger_prefs = await coordinator.charger_prefs_store.async_load()
 
     repairs = JullixRepairsManager(hass, entry.entry_id)
     entity_discovery = JullixEntityDiscovery()
@@ -594,6 +598,13 @@ def _connection_mode(entry: ConfigEntry) -> str:
     if local_host:
         return "cloud_local_configured"
     return "cloud"
+
+
+async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    """Delete the stored charger preferences together with the config entry."""
+    from .charger_prefs_store import ChargerPrefsStore
+
+    await ChargerPrefsStore(hass, entry.entry_id).async_remove()
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:

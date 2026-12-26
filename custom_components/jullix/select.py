@@ -15,6 +15,7 @@ from .const import DOMAIN, OPTION_ENABLE_CHARGER_CONTROL, OPTION_ENABLE_PLUG_CON
 from .controls import (
     CHARGER_MODES,
     PLUG_OPERATIONS,
+    async_save_charger_prefs,
     async_set_charger_mode,
     async_write,
     charger_prefs,
@@ -89,7 +90,6 @@ def _select_entities(
                 install_id=install_id,
                 mac=ch.mac,
                 unique_id=f"{install_id}_charger_{ch.mac}_mode",
-                name="Mode",
                 device_info=device_info,
                 translation_key="charger_mode",
             )
@@ -102,7 +102,6 @@ def _select_entities(
                     install_id=install_id,
                     mac=ch.mac,
                     unique_id=f"{install_id}_charger_{ch.mac}_car",
-                    name="Car",
                     device_info=device_info,
                     translation_key="charger_car",
                 )
@@ -116,7 +115,6 @@ def _select_entities(
                 install_id=install_id,
                 mac=plug.mac,
                 unique_id=f"{install_id}_plug_{plug.mac}_operation",
-                name="Operation",
                 device_info=device_info_plug(
                     install_id,
                     install_name,
@@ -143,7 +141,6 @@ class JullixSelect(CoordinatorEntity[JullixDataUpdateCoordinator], SelectEntity)
         install_id: str,
         mac: str,
         unique_id: str,
-        name: str,
         *,
         device_info: DeviceInfo,
         translation_key: str,
@@ -154,7 +151,6 @@ class JullixSelect(CoordinatorEntity[JullixDataUpdateCoordinator], SelectEntity)
         self._install_id = install_id
         self._mac = mac
         self._attr_unique_id = f"{DOMAIN}_{unique_id}"
-        self._attr_name = name
         self._attr_translation_key = translation_key
         self._attr_device_info = device_info
         self._update_from_snapshot()
@@ -217,6 +213,7 @@ class JullixChargerCarSelect(JullixSelect):
         if option not in self._ids:
             raise ServiceValidationError(f"Unknown car: {option}")
         charger_prefs(self.coordinator, self._mac).car_id = self._ids[option]
+        await async_save_charger_prefs(self.coordinator)
         if mode := charger_state(self._snap, self._mac).active_mode:
             await async_set_charger_mode(
                 self.coordinator, self._api_client, self._install_id, self._mac, mode

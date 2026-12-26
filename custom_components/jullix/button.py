@@ -46,7 +46,6 @@ async def async_setup_entry(
                 install_id=install_id,
                 install_name=install_name,
                 unique_id=f"{install_id}_run_algorithm_hourly",
-                name="Run hourly optimization",
                 device_info=sys_dev,
                 translation_key="run_algorithm_hourly",
             )
@@ -67,7 +66,6 @@ class JullixRunAlgorithmButton(CoordinatorEntity[JullixDataUpdateCoordinator], B
         install_id: str,
         install_name: str,
         unique_id: str,
-        name: str,
         device_info: DeviceInfo,
         translation_key: str,
     ) -> None:
@@ -75,7 +73,6 @@ class JullixRunAlgorithmButton(CoordinatorEntity[JullixDataUpdateCoordinator], B
         self._install_id = install_id
         self._install_name = install_name
         self._attr_unique_id = f"{DOMAIN}_{unique_id}"
-        self._attr_name = name
         self._attr_device_info = device_info
         self._attr_translation_key = translation_key
 

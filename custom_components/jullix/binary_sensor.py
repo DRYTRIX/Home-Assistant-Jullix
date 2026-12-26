@@ -188,7 +188,6 @@ class JullixPeakTariffBinarySensor(
     """On when current hour price is near the daily maximum."""
 
     _attr_has_entity_name = True
-    _attr_name = "Peak tariff"
     _attr_translation_key = "peak_tariff"
     _attr_entity_category = EntityCategory.DIAGNOSTIC
 
@@ -238,7 +237,6 @@ class JullixLocalEmsBinarySensor(
         self._install_id = install_id
         self._value_fn = value_fn
         self._attr_unique_id = f"{DOMAIN}_{unique_id}"
-        self._attr_name = name
         self._attr_translation_key = translation_key
         self._attr_device_info = device_info
         if device_class is not None:
