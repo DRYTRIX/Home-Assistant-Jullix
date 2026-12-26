@@ -11,6 +11,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **Install census** says goodbye when sharing is turned off, as documented. With a single config entry it never did, because the options reload forgot that sharing was on. Deleting the integration also says goodbye.
 - **Install census** sends at most one heartbeat a day. Every reload and restart used to send one.
+- Sensors, binary sensors and switches have a value right after a restart or reload. They stayed unknown until the next poll, although the data was already there.
+- Adding the integration no longer leaves a connection open, which Home Assistant logged as an error.
+- Home Assistant no longer warns about a deprecated device lookup, which stops working in 2027.8.
 
 ### Changed
 

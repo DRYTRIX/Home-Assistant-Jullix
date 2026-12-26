@@ -67,11 +67,22 @@ def _via_hub(hass: HomeAssistant | None, install_id: str) -> dict[str, str]:
     """Link child devices to the hub via registry device id."""
     if hass is None:
         return {}
-    registry = dr.async_get(hass)
-    device = registry.async_get_device(identifiers={hub_identifier(install_id)})
+    device = _find_hub(hass, install_id)
     if device is None:
         return {}
     return {"via_device_id": device.id}
+
+
+def _find_hub(hass: HomeAssistant, install_id: str) -> dr.DeviceEntry | None:
+    registry = dr.async_get(hass)
+    identifier = hub_identifier(install_id)
+    if not hasattr(registry, "async_get_device_by_identifier"):
+        # Older Home Assistant; the general lookup stops working in 2027.8.
+        return registry.async_get_device(identifiers={identifier})
+    for entry in hass.config_entries.async_entries(DOMAIN):
+        if device := registry.async_get_device_by_identifier(identifier, entry.entry_id):
+            return device
+    return None
 
 
 def device_info_grid(

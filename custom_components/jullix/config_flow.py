@@ -69,6 +69,8 @@ async def _validate_token(hass: HomeAssistant, token: str) -> list[dict[str, Any
     except Exception as err:
         _LOGGER.exception("Token validation failed: %s", err)
         raise FlowTokenError("cannot_connect") from err
+    finally:
+        await client.close()
     if not installations:
         raise FlowTokenError("no_installations")
     return installations

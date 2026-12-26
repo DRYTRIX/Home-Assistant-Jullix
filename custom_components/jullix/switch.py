@@ -9,7 +9,6 @@ from homeassistant.components.switch import SwitchEntity
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.device_registry import DeviceInfo
-from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .controls import (
     CHARGER_MODE_OFF,
@@ -24,6 +23,7 @@ from .controls import (
 from .const import DOMAIN, OPTION_ENABLE_CHARGER_CONTROL, OPTION_ENABLE_PLUG_CONTROL
 from .device_helpers import device_info_charger, device_info_plug, device_info_hub
 from .coordinator import JullixDataUpdateCoordinator
+from .entity import JullixCoordinatorEntity
 from .sensors.base import get_installation_snapshot
 from .models import JullixInstallationSnapshot
 
@@ -183,7 +183,7 @@ def _discovered_switch_entities(
     return entities
 
 
-class JullixSwitch(CoordinatorEntity[JullixDataUpdateCoordinator], SwitchEntity):
+class JullixSwitch(JullixCoordinatorEntity, SwitchEntity):
     """Base class for Jullix switches."""
 
     _attr_has_entity_name = True
