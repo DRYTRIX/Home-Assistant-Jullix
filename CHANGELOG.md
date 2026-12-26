@@ -11,6 +11,7 @@ Compared with the Jullix wiki and Platform API; control requests and several res
 
 ### Fixed
 
+- **Code owner** in `manifest.json` is `@evilguy4000`, the maintainer. `@dries` is an unrelated GitHub user.
 - **All write requests** are sent as `multipart/form-data`, as the API specifies, instead of JSON (#45).
 - **Charger control** uses the documented fields. Switching off sends mode `invalid`; there is no `enabled` field. Max mode always sends a power, and block mode an amount of energy.
 - **Charger switch state** follows the charging mode. It used to show *on* whenever the charger was online.
