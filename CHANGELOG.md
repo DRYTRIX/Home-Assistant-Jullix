@@ -7,6 +7,36 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+Compared with the Jullix wiki and Platform API; control requests and several responses did not match.
+
+### Fixed
+
+- **All write requests** are sent as `multipart/form-data`, as the API specifies, instead of JSON (#45).
+- **Charger control** uses the documented fields. Switching off sends mode `invalid`; there is no `enabled` field. Max mode always sends a power, and block mode an amount of energy.
+- **Charger switch state** follows the charging mode. It used to show *on* whenever the charger was online.
+- **Plug control** sends the numeric `cmd`, and the switch shows the relay state instead of whether the plug is online.
+- Changing **Max power** while the charger is off no longer tries to start eco charging.
+- **Weather alarm** no longer counts an empty alert list as an alarm.
+- Response parsing for charger status, energy and events, plug energy, savings, monthly total, hourly prices, tariff, charge sessions, installation name, submeters, and cloud grid import/export totals.
+- Energy totals update on every refresh again instead of only on extended polls.
+
+### Added
+
+- **Entities:** charger car select, energy to charge (block mode), plug operation select (automatic / forced on / forced off), EMS mode, optimizer mode, monthly peak, gas, water, car / smart plug / heat pump power, and plug working mode.
+- `set_charger_control`: `energy_to_charge` and `car_id`.
+- `force_algorithm_command`: `command_value`, `inverter_power`, `curtail_power`, `charger_current`, and `charger_three_phase`.
+
+### Changed
+
+- `assign_chargersession` requires `car_id`. `charger_mac` is still accepted but not sent.
+- `set_charger_control` with only `max_power`, `energy_to_charge` or `car_id` fails when the charger is not charging. Add a mode, or `enabled: true`.
+- `force_algorithm_command`: `command` requires `command_value`.
+- Cost sensors use the unit EUR and state class `total`.
+
+### Removed
+
+- **Tariff select**, and `update_tariff` now fails with an explanation. Jullix has no single/dual setting: that endpoint rewrites the prices of an existing contract, which Jullix advises against.
+
 ## [1.14.0] - 2026-12-08
 
 ### Fixed

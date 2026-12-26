@@ -68,6 +68,14 @@ def unwrap_data(raw: Any) -> Any:
     return raw
 
 
+def unwrap_key(raw: Any, key: str) -> Any:
+    """Unwrap ``{"data": ...}`` and then a named envelope such as ``{"control": {...}}``."""
+    data = unwrap_data(raw)
+    if isinstance(data, dict) and isinstance(data.get(key), (dict, list)):
+        return data[key]
+    return data
+
+
 def charger_mac_from_dict(ch: dict[str, Any], index: int) -> str:
     """Resolve charger MAC / id from API object."""
     return str(
@@ -118,6 +126,9 @@ def extract_plug_energy_total_kwh(value: Any) -> float | None:
     if isinstance(value, (int, float)):
         return float(value)
     if isinstance(value, dict):
+        for key in ("energy", "energies", "plug_energy"):
+            if isinstance(value.get(key), list):
+                return extract_plug_energy_total_kwh(value[key])
         if "total" in value:
             return safe_float(value["total"])
         if "value" in value:
@@ -132,7 +143,12 @@ def extract_plug_energy_total_kwh(value: Any) -> float | None:
             if isinstance(item, (int, float)):
                 total += float(item)
             elif isinstance(item, dict):
-                v = item.get("value", item.get("energy", item.get("total")))
+                if isinstance(item.get("plug_energy"), list):
+                    v = extract_plug_energy_total_kwh(item["plug_energy"])
+                else:
+                    v = item.get(
+                        "value", item.get("energy", item.get("total", item.get("y")))
+                    )
                 if v is not None:
                     try:
                         total += float(v)

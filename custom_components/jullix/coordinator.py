@@ -33,6 +33,7 @@ from .models import (
     merge_local_snapshot,
 )
 from .models.charger import parse_chargers_list
+from .models.energy_totals import EnergyTotalsSnapshot
 from .models.plug import parse_plugs_list
 from .runtime_state import InstallEdgeState, InstallRuntimeMetrics
 
@@ -40,6 +41,30 @@ _LOGGER = logging.getLogger(__name__)
 
 _DETAIL_TYPES = ("battery", "solar", "grid", "home", "plug", "charger", "metering")
 _FETCH_CONCURRENCY = 4
+
+
+def _keep_known_totals(
+    fresh: EnergyTotalsSnapshot, prev: EnergyTotalsSnapshot
+) -> EnergyTotalsSnapshot:
+    """Use fresh totals; keep the previous value where only an extended poll has one."""
+
+    def pick(name: str) -> float | None:
+        value = getattr(fresh, name)
+        return value if value is not None else getattr(prev, name)
+
+    return EnergyTotalsSnapshot(
+        grid_import_kwh=pick("grid_import_kwh"),
+        grid_export_kwh=pick("grid_export_kwh"),
+        solar_production_kwh=pick("solar_production_kwh"),
+        charger_energy_kwh_by_mac={
+            **prev.charger_energy_kwh_by_mac,
+            **fresh.charger_energy_kwh_by_mac,
+        },
+        plug_energy_kwh_by_mac={
+            **prev.plug_energy_kwh_by_mac,
+            **fresh.plug_energy_kwh_by_mac,
+        },
+    )
 
 
 class JullixDataUpdateCoordinator(DataUpdateCoordinator[dict[str, JullixInstallationSnapshot]]):
@@ -94,6 +119,8 @@ class JullixDataUpdateCoordinator(DataUpdateCoordinator[dict[str, JullixInstalla
         self._entry_id: str | None = None
         self._repairs: Any = None
         self.entity_discovery: Any = None
+        # Per-charger choices for the next session (see controls.ChargerPrefs).
+        self.charger_prefs: dict[str, Any] = {}
         if self._use_local and local_host:
             from .local_client import JullixLocalClient
 
@@ -332,7 +359,10 @@ class JullixDataUpdateCoordinator(DataUpdateCoordinator[dict[str, JullixInstalla
             algorithm_results=prev.algorithm_results,
             algorithm_usage=prev.algorithm_usage,
             algorithm_pvpredict=prev.algorithm_pvpredict,
-            energy_totals=prev.energy_totals,
+            algorithm_mode=prev.algorithm_mode,
+            captar_summary=prev.captar_summary,
+            charger_cars_by_mac=prev.charger_cars_by_mac,
+            energy_totals=_keep_known_totals(snap.energy_totals, prev.energy_totals),
         )
 
     async def _build_snapshot_for_install(
@@ -429,6 +459,8 @@ class JullixDataUpdateCoordinator(DataUpdateCoordinator[dict[str, JullixInstalla
         plug_energy_by_mac: dict[str, Any] = {}
         algorithm_settings = algorithm_results = None
         algorithm_usage = algorithm_pvpredict = None
+        algorithm_mode = captar_summary = None
+        charger_cars_by_mac: dict[str, Any] = {}
 
         if extended:
             ext_coros: list[Any] = [
@@ -441,6 +473,8 @@ class JullixDataUpdateCoordinator(DataUpdateCoordinator[dict[str, JullixInstalla
                 self._limited(self._api_client.get_algorithm_results(install_id)),
                 self._limited(self._api_client.get_algorithm_usage(install_id)),
                 self._limited(self._api_client.get_algorithm_pvpredict(install_id)),
+                self._limited(self._api_client.get_algorithm_mode(install_id)),
+                self._limited(self._api_client.get_captar_summary(install_id)),
             ]
             ext_labels = [
                 "weather_alarm",
@@ -452,6 +486,8 @@ class JullixDataUpdateCoordinator(DataUpdateCoordinator[dict[str, JullixInstalla
                 "algorithm_results",
                 "algorithm_usage",
                 "algorithm_pvpredict",
+                "algorithm_mode",
+                "captar_summary",
             ]
             if self._enable_cost:
                 ext_coros.extend(
@@ -535,6 +571,10 @@ class JullixDataUpdateCoordinator(DataUpdateCoordinator[dict[str, JullixInstalla
                     algorithm_usage = res
                 elif key == "algorithm_pvpredict":
                     algorithm_pvpredict = res
+                elif key == "algorithm_mode":
+                    algorithm_mode = res
+                elif key == "captar_summary":
+                    captar_summary = res
                 elif key == "chargersession":
                     chargersession_raw = res
                 elif key == "cost_hourly":
@@ -559,14 +599,21 @@ class JullixDataUpdateCoordinator(DataUpdateCoordinator[dict[str, JullixInstalla
                     )
                     for d in chargers_for_ext
                 ]
-                status_res, events_res, energy_res = await asyncio.gather(
+                cars_tasks = [
+                    self._limited(self._api_client.get_charger_cars(d.mac))
+                    for d in chargers_for_ext
+                ]
+                status_res, events_res, energy_res, cars_res = await asyncio.gather(
                     asyncio.gather(*status_tasks, return_exceptions=True),
                     asyncio.gather(*events_tasks, return_exceptions=True),
                     asyncio.gather(*energy_tasks, return_exceptions=True),
+                    asyncio.gather(*cars_tasks, return_exceptions=True),
                 )
-                for d, st, ev, en in zip(
-                    chargers_for_ext, status_res, events_res, energy_res
+                for d, st, ev, en, cars in zip(
+                    chargers_for_ext, status_res, events_res, energy_res, cars_res
                 ):
+                    if not isinstance(cars, Exception) and cars:
+                        charger_cars_by_mac[d.mac] = cars
                     if not isinstance(st, Exception) and st:
                         charger_status_by_mac[d.mac] = st
                     if not isinstance(ev, Exception) and ev:
@@ -625,6 +672,9 @@ class JullixDataUpdateCoordinator(DataUpdateCoordinator[dict[str, JullixInstalla
             algorithm_results=algorithm_results,
             algorithm_usage=algorithm_usage,
             algorithm_pvpredict=algorithm_pvpredict,
+            algorithm_mode=algorithm_mode,
+            captar_summary=captar_summary,
+            charger_cars_by_mac=charger_cars_by_mac,
         )
 
     async def async_shutdown(self) -> None:

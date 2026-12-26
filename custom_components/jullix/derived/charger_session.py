@@ -17,6 +17,7 @@ class ChargerSessionInsight:
     charger_mac: str | None
     state: str | None
     raw_active: dict[str, Any] | None
+    cost_eur: float | None = None
 
 
 def _pick_sessions_list(data: Any) -> list[Any]:
@@ -42,6 +43,9 @@ def parse_chargersession(raw: Any) -> ChargerSessionInsight | None:
     for s in sessions:
         if not isinstance(s, dict):
             continue
+        if s.get("finished") is False:
+            active = s
+            break
         st = str(s.get("state", s.get("status", ""))).lower()
         if st in ("active", "charging", "running", "in_progress", "open"):
             active = s
@@ -64,8 +68,13 @@ def parse_chargersession(raw: Any) -> ChargerSessionInsight | None:
             ),
         )
     )
-    mac = active.get("charger_mac", active.get("chargerMac", active.get("charger_id")))
+    mac = active.get(
+        "charger_mac",
+        active.get("chargerMac", active.get("charger_id", active.get("charger"))),
+    )
     state = active.get("state", active.get("status"))
+    if state is None and isinstance(active.get("finished"), bool):
+        state = "finished" if active["finished"] else "active"
 
     return ChargerSessionInsight(
         session_id=str(sid) if sid is not None else None,
@@ -73,6 +82,7 @@ def parse_chargersession(raw: Any) -> ChargerSessionInsight | None:
         charger_mac=str(mac) if mac is not None else None,
         state=str(state) if state is not None else None,
         raw_active=dict(active),
+        cost_eur=safe_float(active.get("cost")),
     )
 
 

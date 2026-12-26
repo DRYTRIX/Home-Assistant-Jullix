@@ -15,11 +15,11 @@ All services use the `jullix` domain. `installation_id` must match a site config
 
 | Service | Purpose |
 |---------|---------|
-| `jullix.set_charger_control` | Charger on/off, mode (`eco`, `turbo`, `max`, `block`), max power kW (1.4–22). Needs `charger_mac`. |
+| `jullix.set_charger_control` | Start/stop charging and set the mode (`eco`, `turbo`, `max`, `block`), `max_power` in kW (max mode), `energy_to_charge` in kWh (required for block mode) or `car_id`. Needs `charger_mac`. |
 | `jullix.run_algorithm_hourly` | Trigger hourly optimization. |
-| `jullix.force_algorithm_command` | Send a force command to the gateway optimizer. |
-| `jullix.assign_chargersession` | Assign a session to charger and/or car. Needs `session_id`. |
-| `jullix.update_tariff` | Set tariff code (e.g. `single`, `dual`). |
+| `jullix.force_algorithm_command` | Override automatic control on the gateway. Jullix only allows this for administrators. |
+| `jullix.assign_chargersession` | Assign a car to a charge session. Needs `session_id` and `car_id`. |
+| `jullix.update_tariff` | No longer supported; always fails. Manage tariffs in the Jullix portal. |
 
 Field definitions and selectors: [`services.yaml`](../custom_components/jullix/services.yaml).
 
@@ -97,4 +97,3 @@ See [`blueprints/automation/jullix/notify_grid_outage.yaml`](../blueprints/autom
 ## Services vs buttons
 
 - **Run hourly optimization** — available as a **button** on the System device and as `jullix.run_algorithm_hourly`.
-- **Update tariff** — `jullix.update_tariff` service or the **Tariff** select (when cost sensors are enabled).

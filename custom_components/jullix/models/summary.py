@@ -73,6 +73,10 @@ class GridDetailSnapshot:
     def captar_actual_raw(self) -> Any:
         return self.raw.get("captar_actual")
 
+    def total(self, key: str) -> float | None:
+        """Meter total: energy_in / energy_out (kWh), gas / water (m³)."""
+        return safe_float(self.raw.get(key))
+
 
 @dataclass(frozen=True)
 class SolarHomeSnapshot:
@@ -103,6 +107,53 @@ class SolarHomeSnapshot:
         return power_value_to_watts(self.raw.get("power"))
 
 
+def _submeter_power_watts(row: dict[str, Any]) -> float | None:
+    """Power of a sub-meter channel in W.
+
+    The API documents this value as "W or kW", so derive the scale from voltage and
+    current when they are available and otherwise assume kW like the other endpoints.
+    """
+    power = safe_float(row.get("power"))
+    if power is None:
+        return None
+    apparent = abs(
+        (safe_float(row.get("voltage")) or 0.0) * (safe_float(row.get("current")) or 0.0)
+    )
+    if apparent and abs(power) / apparent > 0.02:
+        return power
+    return power_value_to_watts(power)
+
+
+def _submeter_channels(detail: dict[str, Any]) -> list[dict[str, Any]]:
+    """Flatten ``{device: {local_id: {channel: {power, energy_import, ...}}}}``."""
+    out: list[dict[str, Any]] = []
+    for device, locals_ in detail.items():
+        if not isinstance(locals_, dict):
+            continue
+        for local_id, channels in locals_.items():
+            if not isinstance(channels, dict):
+                continue
+            for name, row in channels.items():
+                if not isinstance(row, dict):
+                    continue
+                base = f"{device}_{local_id}_{name}"
+                for suffix, unit, value in (
+                    ("", "W", _submeter_power_watts(row)),
+                    ("_energy_import", "kWh", safe_float(row.get("energy_import"))),
+                    ("_energy_export", "kWh", safe_float(row.get("energy_export"))),
+                ):
+                    if value is not None:
+                        out.append(
+                            {
+                                "id": f"{base}{suffix}",
+                                "value": value,
+                                "unit": unit,
+                                "submeter": True,
+                            }
+                        )
+    return out
+
+
 @dataclass(frozen=True)
 class MeteringSnapshot:
     """Metering channels for display sensors."""
@@ -120,11 +171,19 @@ class MeteringSnapshot:
         channels = detail.get("channels", detail)
         if isinstance(channels, dict):
             ch_list = [{"id": k, "value": v} for k, v in channels.items()]
+            ch_list.extend(_submeter_channels(channels))
         elif isinstance(channels, list):
             ch_list = [c for c in channels if isinstance(c, dict)]
         else:
             ch_list = [detail] if detail else []
         return cls(channels=tuple(ch_list))
+
+    def channel_value_by_id(self, channel_id: str) -> float | None:
+        """Value of a channel by id, so that added or removed channels do not shift it."""
+        for index, ch in enumerate(self.channels):
+            if str(ch.get("id", ch.get("channel_id", index))) == channel_id:
+                return self.channel_value(index)
+        return None
 
     def channel_value(self, index: int) -> float | None:
         if 0 <= index < len(self.channels):

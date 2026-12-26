@@ -6,6 +6,7 @@ from typing import Any
 
 from homeassistant.components.sensor import SensorDeviceClass, SensorStateClass
 from homeassistant.const import UnitOfEnergy
+from homeassistant.util import dt as dt_util
 
 from ..coordinator import JullixDataUpdateCoordinator
 from ..derived import (
@@ -93,7 +94,9 @@ class JullixSessionCostSensor(JullixSensor):
     def _update_from_snapshot(self) -> None:
         snap = get_installation_snapshot(self.coordinator, self._install_id)
         ins = parse_chargersession(snap.chargersession_raw)
-        tariff = parse_hourly_tariff(snap.cost_hourly_price)
+        tariff = parse_hourly_tariff(
+            snap.cost_hourly_price, reference_local=dt_util.now()
+        )
         avg = 0.0
         if tariff and tariff.prices_by_hour:
             vals = list(tariff.prices_by_hour.values())
@@ -102,6 +105,8 @@ class JullixSessionCostSensor(JullixSensor):
             ins.energy_kwh if ins else None,
             avg,
         )
+        if ins and ins.cost_eur is not None:
+            cost = ins.cost_eur  # calculated by Jullix, so better than the estimate
         self._attr_native_value = cost
         self._attr_native_unit_of_measurement = "EUR"
 
@@ -110,7 +115,9 @@ class JullixChargingSuggestionSensor(JullixSensor):
     def _update_from_snapshot(self) -> None:
         snap = get_installation_snapshot(self.coordinator, self._install_id)
         ins = parse_chargersession(snap.chargersession_raw)
-        tariff = parse_hourly_tariff(snap.cost_hourly_price)
+        tariff = parse_hourly_tariff(
+            snap.cost_hourly_price, reference_local=dt_util.now()
+        )
         algo = snap.algorithm_overview
         parts: list[str] = []
         if isinstance(algo, dict):

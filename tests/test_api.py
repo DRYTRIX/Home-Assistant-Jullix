@@ -79,11 +79,11 @@ async def test_set_charger_control_puts_payload(client):
     """Test set_charger_control sends PUT with correct path and payload."""
     with patch.object(client, "_request", new_callable=AsyncMock) as req:
         req.return_value = {}
-        await client.set_charger_control("AA:BB:CC", {"enabled": True})
+        await client.set_charger_control("AA:BB:CC", {"mode": "eco"})
         req.assert_called_once()
         assert req.call_args[0][0] == "PUT"
         assert "/charger/AA:BB:CC/control" in req.call_args[0][1]
-        assert req.call_args[1]["json"] == {"enabled": True}
+        assert req.call_args[1]["form"] == {"mode": "eco"}
 
 
 @pytest.mark.asyncio
@@ -91,11 +91,11 @@ async def test_set_plug_control_puts_payload(client):
     """Test set_plug_control sends PUT with correct path and payload."""
     with patch.object(client, "_request", new_callable=AsyncMock) as req:
         req.return_value = {}
-        await client.set_plug_control("PLUG:MAC", {"enabled": False})
+        await client.set_plug_control("PLUG:MAC", {"cmd": 0})
         req.assert_called_once()
         assert req.call_args[0][0] == "PUT"
         assert "/plug/PLUG:MAC/control" in req.call_args[0][1]
-        assert req.call_args[1]["json"] == {"enabled": False}
+        assert req.call_args[1]["form"] == {"cmd": 0}
 
 
 class _FakeResponse:
@@ -267,12 +267,12 @@ async def test_assign_chargersession_path_and_payload(client):
     """Test assign_chargersession uses PUT and forwards payload."""
     with patch.object(client, "_request", new_callable=AsyncMock) as req:
         req.return_value = {}
-        payload = {"session_id": "s1", "charger_mac": "mac1", "car_id": "car1"}
+        payload = {"session_id": "s1", "car_id": "car1"}
         await client.assign_chargersession(payload)
         req.assert_called_once()
         assert req.call_args[0][0] == "PUT"
         assert "/chargersession/assign" in req.call_args[0][1]
-        assert req.call_args[1]["json"] == payload
+        assert req.call_args[1]["form"] == payload
 
 
 @pytest.mark.asyncio
@@ -311,11 +311,11 @@ async def test_update_tariff_put_path(client):
     """Test update_tariff sends PUT with correct path and payload."""
     with patch.object(client, "_request", new_callable=AsyncMock) as req:
         req.return_value = {}
-        await client.update_tariff("inst-1", {"tariff": "dual"})
+        await client.update_tariff("inst-1", {"tariff_id": 1})
         req.assert_called_once()
         assert req.call_args[0][0] == "PUT"
         assert "/tariff/inst-1" in req.call_args[0][1]
-        assert req.call_args[1]["json"] == {"tariff": "dual"}
+        assert req.call_args[1]["form"] == {"tariff_id": 1}
 
 
 @pytest.mark.asyncio
@@ -323,11 +323,11 @@ async def test_force_algorithm_command_path(client):
     """Test force_algorithm_command uses POST with payload."""
     with patch.object(client, "_request", new_callable=AsyncMock) as req:
         req.return_value = {}
-        await client.force_algorithm_command("inst-1", {"command": "refresh"})
+        await client.force_algorithm_command("inst-1", {"manual_charger_current": 16})
         req.assert_called_once()
         assert req.call_args[0][0] == "POST"
         assert "/algorithm/force/command/inst-1" in req.call_args[0][1]
-        assert req.call_args[1]["json"] == {"command": "refresh"}
+        assert req.call_args[1]["form"] == {"manual_charger_current": 16}
 
 
 @pytest.mark.asyncio

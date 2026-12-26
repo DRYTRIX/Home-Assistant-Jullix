@@ -3,8 +3,8 @@
 set_charger_control:
   name: Set charger control
   description: >-
-    Change charger on/off, charging mode, or maximum power. At least one of enabled,
-    mode, or max_power should be set.
+    Start or stop charging, or change the charging mode and its settings. Set at least
+    one field besides the installation and charger.
   fields:
     installation_id:
       name: Installation ID
@@ -22,7 +22,8 @@ set_charger_control:
         text:
     enabled:
       name: Enabled
-      description: Turn the charger on (true) or off (false).
+      description: >-
+        Off stops charging. On starts it in the given mode, or in the last used mode.
       required: false
       example: true
       selector:
@@ -41,7 +42,7 @@ set_charger_control:
             - block
     max_power:
       name: Max power (kW)
-      description: Cap charging power between 1.4 and 22 kW.
+      description: Charging power between 1.4 and 22 kW. Only used by max mode.
       required: false
       example: 11.0
       selector:
@@ -50,6 +51,25 @@ set_charger_control:
           max: 22
           step: 0.2
           unit_of_measurement: kW
+    energy_to_charge:
+      name: Energy to charge (kWh)
+      description: Energy to charge. Required by block mode.
+      required: false
+      example: 20
+      selector:
+        number:
+          min: 1
+          max: 150
+          step: 1
+          mode: box
+          unit_of_measurement: kWh
+    car_id:
+      name: Car ID
+      description: Car to assign the session to. Defaults to the car already selected.
+      required: false
+      example: "12"
+      selector:
+        text:
 
 run_algorithm_hourly:
   name: Run hourly optimization
@@ -66,7 +86,7 @@ run_algorithm_hourly:
 
 assign_chargersession:
   name: Assign charge session
-  description: Assign a charge session to a charger and/or car.
+  description: Assign a car to a charge session.
   fields:
     installation_id:
       name: Installation ID
@@ -82,26 +102,26 @@ assign_chargersession:
       example: "session-12345"
       selector:
         text:
-    charger_mac:
-      name: Charger MAC
-      description: Optional charger to bind the session to.
-      required: false
-      example: "AA:BB:CC:DD:EE:FF"
-      selector:
-        text:
     car_id:
       name: Car ID
-      description: Optional vehicle ID.
+      description: ID of the car that was charged.
+      required: true
+      example: "12"
+      selector:
+        text:
+    charger_mac:
+      name: Charger MAC
+      description: "Not used any more: the charger follows from the session."
       required: false
-      example: "car-789"
+      example: "AA:BB:CC:DD:EE:FF"
       selector:
         text:
 
 force_algorithm_command:
   name: Force algorithm command
   description: >-
-    Send a force command to the Jullix gateway optimizer for an installation.
-    The command string must match values accepted by the Jullix API.
+    Override automatic control on the Jullix gateway. Jullix only allows this for
+    administrators.
   fields:
     installation_id:
       name: Installation ID
@@ -112,15 +132,64 @@ force_algorithm_command:
         text:
     command:
       name: Command
-      description: Optimizer command identifier (see Jullix API documentation).
-      required: true
-      example: "refresh"
+      description: Custom command key. Requires a command value.
+      required: false
+      example: "reset_device"
       selector:
         text:
+    command_value:
+      name: Command value
+      description: Value for the custom command.
+      required: false
+      example: "true"
+      selector:
+        text:
+    inverter_power:
+      name: Inverter power
+      description: Manual setting for inverter power.
+      required: false
+      example: 5000
+      selector:
+        number:
+          min: -100000
+          max: 100000
+          step: 1
+          mode: box
+    curtail_power:
+      name: Curtail power
+      description: Manual setting for curtailment power.
+      required: false
+      example: 1000
+      selector:
+        number:
+          min: 0
+          max: 100000
+          step: 1
+          mode: box
+    charger_current:
+      name: Charger current
+      description: Manual setting for charger current.
+      required: false
+      example: 16
+      selector:
+        number:
+          min: 0
+          max: 63
+          step: 1
+          mode: box
+          unit_of_measurement: A
+    charger_three_phase:
+      name: Charger three phase
+      description: Manual setting for three-phase charging.
+      required: false
+      example: true
+      selector:
+        boolean:
 
 update_tariff:
   name: Update tariff
-  description: Set the active tariff for an installation (must match values Jullix accepts).
+  description: >-
+    No longer supported: always fails with an explanation. Manage tariffs in the Jullix portal.
   fields:
     installation_id:
       name: Installation ID
@@ -131,7 +200,7 @@ update_tariff:
         text:
     tariff:
       name: Tariff
-      description: Tariff code such as single or dual.
+      description: Not used any more.
       required: true
       example: "dual"
       selector:

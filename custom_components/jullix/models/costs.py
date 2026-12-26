@@ -11,6 +11,22 @@ from .util import safe_float, unwrap_data
 _LOGGER = logging.getLogger(__name__)
 
 
+def _latest_savings(entries: list[Any]) -> dict[str, Any]:
+    """Flatten the newest entry of ``{"savings": [{"time", "data": {...}}]}``.
+
+    The entry's ``total`` is the total *saved*, so it is exposed as ``savings`` and
+    never as ``total``, which the sensors read as a cost.
+    """
+    rows = [e for e in entries if isinstance(e, dict) and isinstance(e.get("data"), dict)]
+    if not rows:
+        return {}
+    newest = max(rows, key=lambda e: str(e.get("time") or ""))
+    out = {k: v for k, v in newest["data"].items() if k != "total"}
+    out["savings"] = newest["data"].get("total")
+    out["time"] = newest.get("time")
+    return out
+
+
 @dataclass(frozen=True)
 class CostSavingsSnapshot:
     """Parsed cost/savings endpoint (flexible keys for sensors)."""
@@ -25,6 +41,8 @@ class CostSavingsSnapshot:
     def from_api(cls, raw: Any) -> CostSavingsSnapshot:
         try:
             data = unwrap_data(raw)
+            if isinstance(data, dict) and isinstance(data.get("savings"), list):
+                return cls(raw=_latest_savings(data["savings"]))
             if isinstance(data, dict):
                 return cls(raw=dict(data))
             if raw is not None and isinstance(raw, dict):
@@ -58,6 +76,8 @@ class CostTotalSnapshot:
             total: float | None = None
             if isinstance(data, (int, float)):
                 total = float(data)
+            elif isinstance(data, dict) and isinstance(data.get("totals"), dict):
+                total = safe_float(data["totals"].get("all"))
             elif isinstance(data, dict):
                 total = safe_float(
                     data.get("total", data.get("value", data.get("amount")))

@@ -36,6 +36,9 @@ _SUMMARY_LINES: dict[str, tuple[str, str]] = {
     "solar": ("Solar production", "summary_solar_production"),
     "home": ("Home consumption", "summary_home_consumption"),
     "battery": ("Battery power", "summary_battery_power"),
+    "car": ("Car charging power", "summary_car_power"),
+    "plug": ("Smart plugs power", "summary_plug_power"),
+    "heatpump": ("Heat pump power", "summary_heatpump_power"),
 }
 
 
@@ -66,9 +69,17 @@ def create_summary_power_entities(
     snap = get_installation_snapshot(coordinator, install_id)
     entities: list[JullixSensor] = []
     power_dev = device_info_power_overview(install_id, install_name, hass=coordinator.hass)
-    for key in ("grid", "solar", "home", "battery"):
-        label, tkey = _SUMMARY_LINES[key]
+    options = snap.power_summary.extra.get("options")
+    options = options if isinstance(options, dict) else {}
+    absent = {
+        key
+        for key, flag in (("car", "no_charger"), ("plug", "no_plug"))
+        if options.get(flag) is True
+    }
+    for key, (label, tkey) in _SUMMARY_LINES.items():
         val = snap.power_summary.power_watts(key)
+        if key in absent:
+            continue
         if val is not None or key in ("grid", "solar", "home", "battery"):
             entities.append(
                 JullixSummaryLinePowerSensor(
@@ -150,7 +161,7 @@ def create_metering_entities(
                     coordinator=coordinator,
                     install_id=install_id,
                     install_name=install_name,
-                    channel_index=i,
+                    channel_id=str(ch_id),
                     unique_id=f"{install_id}_metering_{ch_id}",
                     name=f"Meter {ch_id}",
                     device_info=sys_dev,
@@ -464,7 +475,7 @@ class JullixMeteringSensor(JullixSensor):
         coordinator: JullixDataUpdateCoordinator,
         install_id: str,
         install_name: str,
-        channel_index: int,
+        channel_id: str,
         unique_id: str,
         name: str,
         *,
@@ -479,7 +490,7 @@ class JullixMeteringSensor(JullixSensor):
             name,
             **kwargs,
         )
-        self._channel_index = channel_index
+        self._channel_id = channel_id
         if is_energy_channel:
             self._attr_native_unit_of_measurement = UnitOfEnergy.KILO_WATT_HOUR
             self._attr_device_class = SensorDeviceClass.ENERGY
@@ -493,7 +504,9 @@ class JullixMeteringSensor(JullixSensor):
 
     def _update_from_snapshot(self) -> None:
         snap = get_installation_snapshot(self.coordinator, self._install_id)
-        self._attr_native_value = snap.metering.channel_value(self._channel_index)
+        self._attr_native_value = snap.metering.channel_value_by_id(
+            self._channel_id
+        )
 
 
 class JullixPlugSensor(JullixSensor):
@@ -558,7 +571,7 @@ def _tariff_state(tariff: Any) -> str | None:
     """Human-readable tariff state, truncated for HA."""
     tariff = _unwrap_tariff_payload(tariff)
     if isinstance(tariff, dict):
-        for key in ("name", "description", "tariff_name"):
+        for key in ("name", "description", "tariff_name", "tariff_type"):
             val = tariff.get(key)
             if val is not None:
                 return truncate_state(val)
@@ -638,6 +651,12 @@ class JullixTariffSensor(JullixSensor):
     def _update_from_snapshot(self) -> None:
         snap = get_installation_snapshot(self.coordinator, self._install_id)
         self._attr_native_value = _tariff_state(snap.tariff)
+        tariff = _unwrap_tariff_payload(snap.tariff)
+        self._attr_extra_state_attributes = (
+            {k: v for k, v in tariff.items() if v is not None}
+            if isinstance(tariff, dict)
+            else {}
+        )
 
 
 class JullixAlgorithmOverviewSensor(JullixSensor):

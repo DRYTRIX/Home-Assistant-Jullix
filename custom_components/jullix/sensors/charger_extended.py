@@ -10,13 +10,19 @@ from homeassistant.const import UnitOfEnergy
 from ..coordinator import JullixDataUpdateCoordinator
 from ..device_helpers import device_info_charger
 from ..models import JullixInstallationSnapshot
-from ..models.util import safe_float, unwrap_data
+from ..models.util import extract_plug_energy_total_kwh, safe_float, unwrap_data, unwrap_key
 from .base import JullixSensor, get_installation_snapshot
 
 
 def _status_state(payload: Any) -> str | None:
-    data = unwrap_data(payload)
+    data = unwrap_key(payload, "charger")
     if isinstance(data, dict):
+        if data.get("error") is True:
+            return "error"
+        if data.get("charging") is True:
+            return "charging"
+        if isinstance(data.get("plugged_in"), bool):
+            return "plugged_in" if data["plugged_in"] else "disconnected"
         for key in ("status", "state", "mode"):
             val = data.get(key)
             if val is not None and not isinstance(val, dict):
@@ -34,7 +40,7 @@ def _events_count(payload: Any) -> int | None:
     if isinstance(data, list):
         return len(data)
     if isinstance(data, dict):
-        for key in ("events", "data", "items"):
+        for key in ("charger_events", "events", "data", "items"):
             val = data.get(key)
             if isinstance(val, list):
                 return len(val)
@@ -47,6 +53,8 @@ def _charger_energy_kwh(payload: Any) -> float | None:
         return None
     data = unwrap_data(payload)
     if isinstance(data, dict):
+        if data.get("energies") and isinstance(data["energies"], list):
+            return extract_plug_energy_total_kwh(data["energies"]) or 0.0
         for key in ("energy", "energy_kwh", "total", "kwh", "total_energy"):
             if key in data:
                 v = safe_float(data.get(key))
@@ -175,7 +183,7 @@ class JullixChargerStatusSensor(JullixSensor):
         snap = get_installation_snapshot(self.coordinator, self._install_id)
         payload = snap.charger_status_by_mac.get(self._charger_mac)
         self._attr_native_value = _status_state(payload)
-        data = unwrap_data(payload)
+        data = unwrap_key(payload, "charger")
         self._attr_extra_state_attributes = data if isinstance(data, dict) else {}
 
 
@@ -277,7 +285,7 @@ class JullixChargerEventsSensor(JullixSensor):
         snap = get_installation_snapshot(self.coordinator, self._install_id)
         payload = snap.charger_events_by_mac.get(self._charger_mac)
         self._attr_native_value = _events_count(payload)
-        data = unwrap_data(payload)
+        data = unwrap_key(payload, "charger_events")
         if isinstance(data, list):
             self._attr_extra_state_attributes = {"events": data[:20]}
         elif isinstance(data, dict):

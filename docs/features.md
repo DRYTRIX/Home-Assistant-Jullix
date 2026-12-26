@@ -42,6 +42,9 @@ These string keys label API capability groups inside the coordinator (not all ar
 | `algorithm_extended` | EXTENDED |
 | `installation_meta` | EXTENDED |
 | `charger_extended` | EXTENDED |
+| `algorithm_mode` | EXTENDED |
+| `captar_summary` | EXTENDED |
+| `charger_cars` | EXTENDED |
 
 **EXPERIMENTAL:** The registry has no entries yet; future unstable endpoints can be added here without changing the user-facing options model.
 

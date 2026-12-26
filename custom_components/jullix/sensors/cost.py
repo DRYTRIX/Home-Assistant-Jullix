@@ -62,8 +62,8 @@ class JullixCostSensor(JullixSensor):
     """Cost / savings numeric values."""
 
     _attr_device_class = SensorDeviceClass.MONETARY
-    _attr_native_currency = "EUR"
-    _attr_state_class = SensorStateClass.MEASUREMENT
+    _attr_native_unit_of_measurement = "EUR"
+    _attr_state_class = SensorStateClass.TOTAL
     _attr_suggested_display_precision = 2
 
     def __init__(
@@ -92,14 +92,20 @@ class JullixCostSensor(JullixSensor):
         if isinstance(val, dict):
             val = val.get("value", val.get("amount"))
         self._attr_native_value = safe_float(val)
+        if self._key == "savings":
+            self._attr_extra_state_attributes = {
+                k: v
+                for k, v in snap.cost_savings.raw.items()
+                if k != "savings" and v is not None
+            }
 
 
 class JullixCostTotalSensor(JullixSensor):
     """Total cost this month."""
 
     _attr_device_class = SensorDeviceClass.MONETARY
-    _attr_native_currency = "EUR"
-    _attr_state_class = SensorStateClass.MEASUREMENT
+    _attr_native_unit_of_measurement = "EUR"
+    _attr_state_class = SensorStateClass.TOTAL
     _attr_suggested_display_precision = 2
 
     def __init__(

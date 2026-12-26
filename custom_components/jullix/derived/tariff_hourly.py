@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import date, datetime, time
+from email.utils import parsedate_to_datetime
 from typing import Any
 
 from ..models.util import safe_float, unwrap_data
@@ -23,10 +24,36 @@ class HourlyTariffInsight:
     is_peak_now: bool
 
 
-def _iter_hour_rows(raw: Any) -> list[tuple[int, float]]:
+def _iter_import_prices(items: list[Any], now: datetime) -> list[tuple[int, float]]:
+    """Average today's ``{"time", "price"}`` rows (hourly or quarterly) per hour."""
+    by_hour: dict[int, list[float]] = {}
+    for item in items:
+        if not isinstance(item, dict):
+            continue
+        price = safe_float(item.get("price"))
+        try:
+            when = datetime.fromisoformat(str(item.get("time")).replace("Z", "+00:00"))
+        except ValueError:
+            try:
+                when = parsedate_to_datetime(str(item.get("time")))
+            except ValueError:
+                continue
+        if price is None:
+            continue
+        if when.tzinfo is not None:
+            when = when.astimezone(now.tzinfo)
+        if when.date() != now.date():
+            continue
+        by_hour.setdefault(when.hour, []).append(price)
+    return [(hour, sum(vals) / len(vals)) for hour, vals in sorted(by_hour.items())]
+
+
+def _iter_hour_rows(raw: Any, now: datetime) -> list[tuple[int, float]]:
     rows: list[tuple[int, float]] = []
     data = unwrap_data(raw)
     items: list[Any]
+    if isinstance(data, dict) and isinstance(data.get("import"), list):
+        return _iter_import_prices(data["import"], now)
     if isinstance(data, list):
         items = data
     elif isinstance(data, dict):
@@ -76,7 +103,8 @@ def parse_hourly_tariff(
     reference_local: datetime | None = None,
 ) -> HourlyTariffInsight | None:
     """Build insight from API hourly price payload; None if no parsable rows."""
-    rows = _iter_hour_rows(raw)
+    now = reference_local or datetime.now().astimezone()
+    rows = _iter_hour_rows(raw, now)
     if not rows:
         return None
 
@@ -95,7 +123,6 @@ def parse_hourly_tariff(
     cheap_start = cheap_hours[0] if cheap_hours else None
     cheap_end = cheap_hours[-1] if cheap_hours else None
 
-    now = reference_local or datetime.now().astimezone()
     ch = now.hour
     cur = by_h.get(ch)
     is_peak = cur is not None and max_p > 0 and cur >= max_p * 0.98

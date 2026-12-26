@@ -35,6 +35,9 @@ FETCH_GROUP_TIER: dict[str, FeatureTier] = {
     "algorithm_extended": FeatureTier.EXTENDED,
     "installation_meta": FeatureTier.EXTENDED,
     "charger_extended": FeatureTier.EXTENDED,
+    "algorithm_mode": FeatureTier.EXTENDED,
+    "captar_summary": FeatureTier.EXTENDED,
+    "charger_cars": FeatureTier.EXTENDED,
     # Reserved for unstable endpoints:
     # "example": FeatureTier.EXPERIMENTAL,
 }
