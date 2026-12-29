@@ -17,7 +17,7 @@ All services use the `jullix` domain. `installation_id` must match a site config
 |---------|---------|
 | `jullix.set_charger_control` | Start/stop charging and set the mode (`eco`, `turbo`, `max`, `block`), `max_power` in kW (max mode), `energy_to_charge` in kWh (required for block mode) or `car_id`. Needs `charger_mac`. |
 | `jullix.run_algorithm_hourly` | Trigger hourly optimization. |
-| `jullix.force_algorithm_command` | Override automatic control on the gateway. Jullix only allows this for administrators. |
+| `jullix.force_algorithm_command` | Override automatic control on the gateway. Only for administrators of both Home Assistant and Jullix; automations can use it too. |
 | `jullix.assign_chargersession` | Assign a car to a charge session. Needs `session_id` and `car_id`. |
 | `jullix.update_tariff` | No longer supported; always fails. Manage tariffs in the Jullix portal. |
 

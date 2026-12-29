@@ -120,8 +120,8 @@ assign_chargersession:
 force_algorithm_command:
   name: Force algorithm command
   description: >-
-    Override automatic control on the Jullix gateway. Jullix only allows this for
-    administrators.
+    Override automatic control on the Jullix gateway. Only for
+    administrators of both Home Assistant and Jullix.
   fields:
     installation_id:
       name: Installation ID

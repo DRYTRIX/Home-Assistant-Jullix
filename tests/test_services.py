@@ -228,3 +228,29 @@ async def test_force_algorithm_command_unknown_installation_raises(hass_with_jul
     call.data = {"installation_id": "unknown-install", "command": "refresh"}
     with pytest.raises(ServiceValidationError, match="No Jullix configuration includes"):
         await _handle_force_algorithm_command(hass_with_jullix, call)
+
+
+@pytest.mark.asyncio
+async def test_set_charger_control_follows_the_option(hass_with_jullix):
+    from homeassistant.exceptions import ServiceValidationError
+
+    data = hass_with_jullix.data[DOMAIN]["entry-1"]
+    data["charger_control"] = False
+    call = MagicMock(
+        data={"installation_id": "inst-1", "charger_mac": "AA", "enabled": False}
+    )
+    with pytest.raises(ServiceValidationError, match="turned off"):
+        await _handle_set_charger_control(hass_with_jullix, call)
+    data["api_client"].set_charger_control.assert_not_called()
+
+
+def test_raw_gateway_command_is_for_administrators(monkeypatch):
+    import custom_components.jullix as jullix
+
+    admin, everyone = MagicMock(), MagicMock()
+    everyone.services.has_service.return_value = False
+    monkeypatch.setattr(jullix, "async_register_admin_service", admin)
+    jullix._register_services(everyone)
+    assert admin.call_args[0][2] == "force_algorithm_command"
+    names = [c[0][1] for c in everyone.services.async_register.call_args_list]
+    assert len(names) == 4 and "force_algorithm_command" not in names

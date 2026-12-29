@@ -166,7 +166,7 @@
     },
     "force_algorithm_command": {
       "name": "Forcer une commande de l'algorithme",
-      "description": "Remplace le pilotage automatique sur la passerelle Jullix. Jullix ne l'autorise que pour les administrateurs.",
+      "description": "Remplace le pilotage automatique sur la passerelle Jullix. Réservé aux administrateurs de Home Assistant et de Jullix.",
       "fields": {
         "installation_id": {
           "name": "ID de l'installation",

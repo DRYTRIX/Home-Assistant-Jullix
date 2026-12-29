@@ -12,9 +12,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A rejected token and a Jullix outage are reported. They used to pass as missing data: entities went unknown while Connection health said `ok`. Entities now keep their last known value, Connection health shows the problem and the log has one warning per outage. Values from a local Jullix-Direct device keep updating.
 - Home Assistant asks for a new token when Jullix rejects the current one. The login flow never started, and it checked the old token again instead of showing the form. The custom repair for this, which did nothing, is gone.
 - The API token is hidden while you type it.
+- `set_charger_control` does nothing but return an error when the **Charger controls** option is off. It used to keep working.
 
 ### Changed
 
+- `force_algorithm_command` is only for Home Assistant administrators. Automations can still use it.
 - **Usage statistics are opt-in.** They are off unless you turn them on, during setup or in the options. The update turns them off for existing installations too, because they used to be on by default. Turn them on again if you want to share them.
 
 ## [1.15.1] - 2026-12-26

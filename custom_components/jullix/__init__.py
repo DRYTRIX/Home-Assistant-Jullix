@@ -13,6 +13,7 @@ from homeassistant.core import HomeAssistant, ServiceCall
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers.service import async_register_admin_service
 
 from .api import JullixApiClient
 from .const import (
@@ -24,6 +25,7 @@ from .const import (
     DOMAIN,
     OPTION_ENABLE_ADAPTIVE_POLLING,
     OPTION_ENABLE_CENSUS,
+    OPTION_ENABLE_CHARGER_CONTROL,
     OPTION_ENABLE_CHARGER_SESSION,
     OPTION_ENABLE_COST,
     OPTION_ENABLE_EVENTS,
@@ -234,6 +236,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         "repairs": repairs,
         "entity_discovery": entity_discovery,
         "session_history": session_hist,
+        "charger_control": options.get(OPTION_ENABLE_CHARGER_CONTROL, True),
     }
 
     _remove_obsolete_entities(hass, install_ids)
@@ -319,7 +322,8 @@ def _register_services(hass: HomeAssistant) -> None:
     async def force_algorithm_handler(call: ServiceCall) -> None:
         await _handle_force_algorithm_command(hass, call)
 
-    hass.services.async_register(
+    async_register_admin_service(
+        hass,
         DOMAIN,
         SERVICE_FORCE_ALGORITHM_COMMAND,
         force_algorithm_handler,
@@ -365,6 +369,10 @@ async def _async_call_api(data: dict[str, Any], call: Any) -> None:
 async def _handle_set_charger_control(hass: HomeAssistant, call: ServiceCall) -> None:
     """Handle set_charger_control service call."""
     installation_id, data = _entry_data_for_installation(hass, call)
+    if not data.get("charger_control", True):
+        raise ServiceValidationError(
+            "Charger controls are turned off in the options of the Jullix integration."
+        )
     charger_mac = normalize_charger_mac(call.data["charger_mac"])
     enabled = call.data.get("enabled")
     mode = call.data.get("mode")
@@ -432,7 +440,7 @@ async def _handle_update_tariff(hass: HomeAssistant, call: ServiceCall) -> None:
 
 
 async def _handle_force_algorithm_command(hass: HomeAssistant, call: ServiceCall) -> None:
-    """Handle force_algorithm_command service call (Jullix administrators only)."""
+    """Handle force_algorithm_command service call (administrators only)."""
     installation_id, data = _entry_data_for_installation(hass, call)
     payload = {
         api_key: call.data[key]

@@ -166,7 +166,7 @@
     },
     "force_algorithm_command": {
       "name": "Algoritmecommando forceren",
-      "description": "Overschrijft de automatische sturing op de Jullix-gateway. Jullix staat dit alleen toe voor beheerders.",
+      "description": "Overschrijft de automatische sturing op de Jullix-gateway. Alleen voor beheerders van zowel Home Assistant als Jullix.",
       "fields": {
         "installation_id": {
           "name": "Installatie-ID",
