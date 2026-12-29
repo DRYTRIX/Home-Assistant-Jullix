@@ -105,7 +105,7 @@ Mapping table, template examples, and Lovelace snippets: [docs/troubleshooting.m
 
 Common fixes: token rejected → new JWT via reauth; missing entities → check integration options and wait for an extended poll; local data missing → enable merge and verify the host from the HA machine; services failing → use the installation UUID from an existing entity.
 
-Repairs may appear for bad tokens, repeated cloud failures, or unreachable local EMS. Download diagnostics from **Jullix → ⋮ → Download diagnostics** (no token in the export).
+Home Assistant asks for a new token when Jullix rejects it. Repairs may appear for repeated cloud failures or an unreachable local EMS. Download diagnostics from **Jullix → ⋮ → Download diagnostics** (no token in the export).
 
 Full guide: [docs/troubleshooting.md](docs/troubleshooting.md). Dutch FAQ: [Jullix wiki](https://wiki.jullix.be/doku.php?id=nl:faq:integratie).
 

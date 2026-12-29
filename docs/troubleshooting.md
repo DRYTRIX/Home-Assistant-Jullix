@@ -26,7 +26,7 @@ This guide maps common problems to causes and fixes. Error strings below match t
 ### Coordinator / entity “unavailable” or log errors
 
 - Open **Settings → System → Logs** and filter for `jullix`.
-- **Auth errors** may trigger the repair / reauth flow; fix the token first.
+- After an **auth error** Home Assistant asks you to log in again: use **Reconfigure** on the Jullix card and enter a new token.
 - When Jullix cannot be reached, entities keep their last known value and **Connection health** shows `degraded` (`auth_error` when the token is rejected). Values from a local Jullix-Direct device keep updating.
 
 ## Account and setup flow
@@ -114,9 +114,10 @@ entities:
 
 The integration raises repair issues when:
 
-- The **API token** is rejected (fixable — update token via reauth).
 - **Cloud updates** fail repeatedly for an installation (stale data is shown until recovery).
 - **Local EMS merge** is enabled but the Jullix-Direct host is unreachable.
+
+A rejected **API token** is not one of them: Home Assistant itself asks for a new token.
 
 See also [Automations](automations.md) for `jullix_event` triggers.
 

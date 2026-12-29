@@ -7,13 +7,12 @@ from typing import Any
 
 import voluptuous as vol
 
-from homeassistant.config_entries import ConfigEntry, SOURCE_REAUTH
+from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant, ServiceCall
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import device_registry as dr
-from homeassistant.helpers.typing import ConfigType
 
 from .api import JullixApiClient
 from .const import (
@@ -44,19 +43,6 @@ from .models.util import normalize_charger_mac
 _LOGGER = logging.getLogger(__name__)
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
-
-
-async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
-    """Register domain-level helpers (repairs fix flow)."""
-    try:
-        from homeassistant.helpers import issue_registry as ir
-
-        from .repairs import async_create_fix_flow
-
-        ir.async_register_issue_handler(DOMAIN, async_create_fix_flow)
-    except (ImportError, AttributeError):
-        _LOGGER.debug("Repairs issue handler not registered (HA version or stubs)")
-    return True
 
 
 def _configured_installation_ids(hass: HomeAssistant) -> set[str]:
@@ -189,13 +175,6 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         session_hist = SessionHistoryRecorder(hass, entry.entry_id)
         await session_hist.async_load()
 
-    async def _trigger_reauth() -> None:
-        hass.config_entries.flow.async_init(
-            DOMAIN,
-            context={"source": SOURCE_REAUTH, "entry_id": entry.entry_id},
-            data=entry.data,
-        )
-
     coordinator = JullixDataUpdateCoordinator(
         hass=hass,
         api_client=api_client,
@@ -210,7 +189,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         enable_adaptive_polling=options.get(OPTION_ENABLE_ADAPTIVE_POLLING, False),
         enable_charger_session=options.get(OPTION_ENABLE_CHARGER_SESSION, True),
         session_history=session_hist,
-        on_auth_error=_trigger_reauth,
+        on_auth_error=lambda: entry.async_start_reauth(hass),
     )
 
     coordinator.charger_prefs_store = ChargerPrefsStore(hass, entry.entry_id)

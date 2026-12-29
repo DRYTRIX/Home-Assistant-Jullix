@@ -9,7 +9,7 @@ The integration declares `"quality_scale": "bronze"` in `manifest.json`. Progres
 | Config flow | Done |
 | Unique config entry ID / deduplication | Done (`entry_unique_id`, overlap abort) |
 | Reauthentication | Done |
-| Repairs issues (auth, API, local EMS) | Done |
+| Repairs issues (API, local EMS, missing cloud charger) | Done |
 | Config entry diagnostics | Done |
 | Device diagnostics | Done |
 | Entity naming (`has_entity_name`, `translation_key`) | Done |
@@ -22,4 +22,3 @@ The integration declares `"quality_scale": "bronze"` in `manifest.json`. Progres
 
 - Dynamic entity discovery hardening (tests, unavailable state for removed devices)
 - Broader live API validation for cumulative kWh endpoints
-- Additional repair fix flows where HA version supports them

@@ -11,6 +11,7 @@ from datetime import date, timedelta
 from typing import Any, Callable
 
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from homeassistant.util import dt as dt_util
 
@@ -87,7 +88,7 @@ class JullixDataUpdateCoordinator(DataUpdateCoordinator[dict[str, JullixInstalla
         enable_adaptive_polling: bool = False,
         enable_charger_session: bool = True,
         session_history: Any = None,
-        on_auth_error: Callable[[], Coroutine[Any, Any, None]] | None = None,
+        on_auth_error: Callable[[], None] | None = None,
     ) -> None:
         """Initialize the coordinator."""
         super().__init__(
@@ -212,8 +213,6 @@ class JullixDataUpdateCoordinator(DataUpdateCoordinator[dict[str, JullixInstalla
             except JullixAuthError as err:
                 fetch_err = err
                 self.last_installation_errors[install_id] = err
-                if self._on_auth_error:
-                    self.hass.async_create_task(self._on_auth_error())
                 self._log_failure(install_id, err)
                 if prev := self._last_good.get(install_id):
                     result[install_id] = await self._merge_local(install_id, prev)
@@ -240,6 +239,20 @@ class JullixDataUpdateCoordinator(DataUpdateCoordinator[dict[str, JullixInstalla
                     self._edge_state[install_id] = edge_state_from_snapshot(
                         snap_final, prev=prev_e
                     )
+
+        auth_error = next(
+            (
+                err
+                for err in self.last_installation_errors.values()
+                if isinstance(err, JullixAuthError)
+            ),
+            None,
+        )
+        if auth_error and not result:
+            # Home Assistant asks for a new token when this is raised.
+            raise ConfigEntryAuthFailed(str(auth_error)) from auth_error
+        if auth_error and self._on_auth_error:
+            self._on_auth_error()
 
         if not result and self._install_ids:
             last_err = self.last_installation_errors.get(

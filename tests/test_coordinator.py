@@ -471,3 +471,22 @@ async def test_local_data_keeps_updating_during_an_outage():
     snap = (await coordinator._async_update_data())["1"]
     assert snap.solar_detail.raw["power"] == 2.0
     assert snap.power_summary.power_watts("grid") == 1000.0
+
+
+async def test_rejected_token_starts_a_new_login():
+    from homeassistant.exceptions import ConfigEntryAuthFailed
+
+    from custom_components.jullix.api import JullixAuthError
+
+    coordinator = _failing_coordinator(JullixAuthError("expired"))
+    coordinator._on_auth_error = MagicMock()
+    await coordinator._async_update_data()
+    coordinator.fail()
+    await coordinator._async_update_data()
+    coordinator._on_auth_error.assert_called_once()
+
+    # At startup there is no data to keep: Home Assistant starts the login itself.
+    coordinator._last_good.clear()
+    with pytest.raises(ConfigEntryAuthFailed):
+        await coordinator._async_update_data()
+    coordinator._on_auth_error.assert_called_once()
