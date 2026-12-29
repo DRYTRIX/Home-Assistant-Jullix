@@ -396,3 +396,78 @@ async def test_async_update_data_uses_last_good_when_build_raises(
     ):
         coordinator.data = await coordinator._async_update_data()
     assert coordinator.data["inst-1"] is good
+
+
+def _failing_coordinator(error, method="get_power_summary", local=None):
+    """Coordinator whose second refresh fails with the given error."""
+    api = AsyncMock()
+    api.get_chargers.return_value = [{"id": "c1"}]
+    api.get_plugs.return_value = [{"id": "p1"}]
+    api.get_power_summary.return_value = {"data": {"powers": {"grid": 1.0}}}
+    with patch("homeassistant.helpers.frame.report_usage"):
+        coordinator = JullixDataUpdateCoordinator(
+            MagicMock(), api, ["1"], enable_events=False
+        )
+    coordinator._local_client = local
+    coordinator.fail = lambda: setattr(getattr(api, method), "side_effect", error)
+    coordinator.recover = lambda: setattr(getattr(api, method), "side_effect", None)
+    return coordinator
+
+
+async def test_rejected_token_is_noticed():
+    from custom_components.jullix.api import JullixAuthError
+
+    coordinator = _failing_coordinator(JullixAuthError("expired"))
+    first = await coordinator._async_update_data()
+    coordinator.fail()
+    assert await coordinator._async_update_data() == first
+    assert isinstance(coordinator.last_installation_errors["1"], JullixAuthError)
+
+
+@pytest.mark.parametrize("method", ["get_plugs", "get_charger_control", "get_tariff"])
+async def test_endpoint_without_permission_is_not_a_rejected_token(method):
+    """Jullix answers 401 for both; the power summary shows that the token works."""
+    from custom_components.jullix.api import JullixAuthError
+
+    coordinator = _failing_coordinator(JullixAuthError("forbidden"), method)
+    coordinator.fail()
+    assert "1" in await coordinator._async_update_data()
+    assert not coordinator.last_installation_errors
+
+
+async def test_outage_keeps_last_values_and_warns_once(caplog):
+    from custom_components.jullix.api import JullixApiError
+
+    coordinator = _failing_coordinator(JullixApiError("API error 503"))
+    first = await coordinator._async_update_data()
+    coordinator.fail()
+    for _ in range(3):
+        assert await coordinator._async_update_data() == first
+    assert "1" in coordinator.last_installation_errors
+    assert len([r for r in caplog.records if r.levelname == "WARNING"]) == 1
+    coordinator.recover()
+    await coordinator._async_update_data()
+    assert not coordinator.last_installation_errors
+
+
+async def test_missing_optional_data_is_not_an_outage():
+    from custom_components.jullix.api import JullixApiError
+
+    coordinator = _failing_coordinator(JullixApiError("API error 500"), "get_tariff")
+    coordinator.fail()
+    assert "1" in await coordinator._async_update_data()
+    assert not coordinator.last_installation_errors
+
+
+async def test_local_data_keeps_updating_during_an_outage():
+    from custom_components.jullix.api import JullixApiError
+
+    local = AsyncMock()
+    local.get_ems_data.return_value = {"solar": {"power": 1.0}}
+    coordinator = _failing_coordinator(JullixApiError("API error 503"), local=local)
+    await coordinator._async_update_data()
+    coordinator.fail()
+    local.get_ems_data.return_value = {"solar": {"power": 2.0}}
+    snap = (await coordinator._async_update_data())["1"]
+    assert snap.solar_detail.raw["power"] == 2.0
+    assert snap.power_summary.power_watts("grid") == 1000.0

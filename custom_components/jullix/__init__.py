@@ -220,7 +220,13 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     entity_discovery = JullixEntityDiscovery()
     coordinator.attach_entry_context(entry.entry_id, repairs, entity_discovery)
 
-    await coordinator.async_config_entry_first_refresh()
+    try:
+        await coordinator.async_config_entry_first_refresh()
+    except Exception:
+        # Home Assistant retries the setup with new clients.
+        await coordinator.async_shutdown()
+        await api_client.close()
+        raise
 
     hass.data[DOMAIN][entry.entry_id] = {
         "coordinator": coordinator,

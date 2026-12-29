@@ -117,6 +117,7 @@ class JullixDataUpdateCoordinator(DataUpdateCoordinator[dict[str, JullixInstalla
         self._sem = asyncio.Semaphore(_FETCH_CONCURRENCY)
         self._refresh_seq = 0
         self._last_good: dict[str, JullixInstallationSnapshot] = {}
+        self._failing: set[str] = set()
         self._local_merge_failed = False
         self._entry_id: str | None = None
         self._repairs: Any = None
@@ -188,20 +189,7 @@ class JullixDataUpdateCoordinator(DataUpdateCoordinator[dict[str, JullixInstalla
             fresh_ok = False
             try:
                 snap = await self._build_snapshot_for_install(install_id, extended)
-                if self._local_client and install_id in self._install_ids:
-                    merge_local = (
-                        len(self._install_ids) == 1
-                        or install_id == self._install_ids[0]
-                    )
-                    if merge_local:
-                        try:
-                            local_data = await self._local_client.get_ems_data()
-                            if local_data:
-                                snap = merge_local_snapshot(snap, local_data)
-                        except Exception as exc:
-                            self._local_merge_failed = True
-                            _LOGGER.debug("Local Jullix-Direct merge failed: %s", exc)
-
+                snap = await self._merge_local(install_id, snap)
                 prev = self._last_good.get(install_id)
                 if prev and not extended:
                     snap = self._preserve_extended_fields(snap, prev)
@@ -209,6 +197,9 @@ class JullixDataUpdateCoordinator(DataUpdateCoordinator[dict[str, JullixInstalla
                 result[install_id] = snap
                 self._last_good[install_id] = snap
                 fresh_ok = True
+                if install_id in self._failing:
+                    self._failing.discard(install_id)
+                    _LOGGER.info("Installation %s is updating again", install_id)
                 dt_ms = (time.perf_counter() - t0) * 1000
                 _LOGGER.debug(
                     "Installation %s snapshot ok in %.0f ms",
@@ -223,20 +214,15 @@ class JullixDataUpdateCoordinator(DataUpdateCoordinator[dict[str, JullixInstalla
                 self.last_installation_errors[install_id] = err
                 if self._on_auth_error:
                     self.hass.async_create_task(self._on_auth_error())
-                _LOGGER.warning("Auth error for installation %s: %s", install_id, err)
+                self._log_failure(install_id, err)
                 if prev := self._last_good.get(install_id):
-                    result[install_id] = prev
+                    result[install_id] = await self._merge_local(install_id, prev)
             except Exception as err:
                 fetch_err = err
                 self.last_installation_errors[install_id] = err
-                _LOGGER.warning(
-                    "Error fetching installation %s: %s",
-                    install_id,
-                    err,
-                    exc_info=_LOGGER.isEnabledFor(logging.DEBUG),
-                )
+                self._log_failure(install_id, err)
                 if prev := self._last_good.get(install_id):
-                    result[install_id] = prev
+                    result[install_id] = await self._merge_local(install_id, prev)
 
             if install_id in result:
                 snap_final = result[install_id]
@@ -259,7 +245,7 @@ class JullixDataUpdateCoordinator(DataUpdateCoordinator[dict[str, JullixInstalla
             last_err = self.last_installation_errors.get(
                 self._install_ids[0], Exception("No data")
             )
-            _LOGGER.error(
+            _LOGGER.debug(
                 "All installations failed to update: %s",
                 self.last_installation_errors,
             )
@@ -300,6 +286,36 @@ class JullixDataUpdateCoordinator(DataUpdateCoordinator[dict[str, JullixInstalla
                 self.entity_discovery.async_process_snapshot(iid, snap)
 
         return result
+
+    def _log_failure(self, install_id: str, err: Exception) -> None:
+        """Warn once per outage; the refresh repeats every minute or less."""
+        _LOGGER.log(
+            logging.DEBUG if install_id in self._failing else logging.WARNING,
+            "Could not update installation %s: %s",
+            install_id,
+            err,
+        )
+        self._failing.add(install_id)
+
+    async def _merge_local(
+        self, install_id: str, snap: JullixInstallationSnapshot
+    ) -> JullixInstallationSnapshot:
+        """Add Jullix-Direct data, also to the last known data during a cloud outage."""
+        if not self._local_client or install_id != self._install_ids[0]:
+            return snap
+        try:
+            local_data = await self._local_client.get_ems_data()
+        except Exception as exc:  # noqa: BLE001 - the cloud data is still usable
+            self._local_merge_failed = True
+            _LOGGER.debug("Local Jullix-Direct merge failed: %s", exc)
+            return snap
+        if not local_data:
+            return snap
+        merged = merge_local_snapshot(snap, local_data)
+        return replace(
+            merged,
+            energy_totals=_keep_known_totals(merged.energy_totals, snap.energy_totals),
+        )
 
     def _installs_missing_cloud_chargers(
         self,
@@ -438,6 +454,10 @@ class JullixDataUpdateCoordinator(DataUpdateCoordinator[dict[str, JullixInstalla
         ]
 
         core_results = await asyncio.gather(*core_coros, return_exceptions=True)
+        if isinstance(core_results[0], Exception):
+            # An outage or a rejected token. The other requests are optional, and there
+            # Jullix also answers 401 when the account may not see that one endpoint.
+            raise core_results[0]
         fetch: dict[str, Any] = {}
         for label, res in zip(labels, core_results):
             if isinstance(res, Exception):
