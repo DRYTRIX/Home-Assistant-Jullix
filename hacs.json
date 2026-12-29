@@ -1,6 +1,5 @@
 {
   "name": "Jullix",
   "render_readme": true,
-  "content_in_root": false,
-  "filename": "jullix"
+  "content_in_root": false
 }
