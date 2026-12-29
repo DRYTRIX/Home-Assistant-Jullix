@@ -67,7 +67,7 @@ Open **Configure** on the Jullix card to tune polling and features.
 | Polling interval (seconds) | 60 | Range 30–300. Lower = fresher data, more API load. |
 | Cost and savings sensors | Off | Cost, savings, monthly total, hourly price helpers, peak-tariff binary. |
 | Energy statistics sensors (daily / monthly / yearly) | On | Daily / monthly / yearly totals and rolling 7-day energy. Uses extended polls. |
-| Charger controls (switch, mode, max power, energy to charge, car) | On | Anyone with HA access can start/stop charging—turn off if that is a concern. |
+| Charger controls (switch, mode, max power, energy to charge, car) | On | Anyone with HA access can start/stop charging—turn off if that is a concern. This also blocks `set_charger_control`. |
 | Smart plug switches | On | On/off per plug. |
 | Merge local Jullix-Direct data when configured | Off | Needs a local host from setup and a reachable gateway. |
 | Energy insight sensors (self-consumption, solar use, grid share) | On | Instantaneous % estimates from power summary—not metered kWh self-consumption. |
