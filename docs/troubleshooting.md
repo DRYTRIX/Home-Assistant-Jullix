@@ -157,7 +157,7 @@ Services such as `jullix.set_charger_control` and `jullix.force_algorithm_comman
 
 ## Config entry diagnostics
 
-Home Assistant can download integration diagnostics from **Settings → Devices & services → Jullix → ⋮ → Download diagnostics**. The payload includes connection mode, effective options, and coordinator health indicators (no API token). Implementation: [`async_get_config_entry_diagnostics`](../custom_components/jullix/__init__.py).
+Home Assistant can download integration diagnostics from **Settings → Devices & services → Jullix → ⋮ → Download diagnostics**. The file has the connection mode, options, last error, and the number of chargers, plugs and batteries. It has no API token, installation or device names, or local host. Implementation: [`diagnostics.py`](../custom_components/jullix/diagnostics.py).
 
 ## Still stuck?
 
