@@ -19,6 +19,7 @@ from custom_components.jullix.controls import (
     plug_operation,
     plug_operation_options,
     resume_mode,
+    resume_mode,
 )
 from custom_components.jullix.models import RawInstallFetches, build_installation_snapshot
 
@@ -86,7 +87,6 @@ def test_stop_payload():
         ({"mode": "invalid", "max_power": 0}, {"default_max_mode_power": 9}, None, 9),
         ({"mode": "max", "max_power": 7.4}, {"default_max_mode_power": 9}, None, 7.4),
         ({"mode": "max", "max_power": 7.4}, {}, 5.0, 5.0),
-        ({"mode": "invalid"}, {}, None, 11.0),
     ],
 )
 def test_max_mode_always_has_a_power(control, config, prefs, expected):
@@ -94,6 +94,21 @@ def test_max_mode_always_has_a_power(control, config, prefs, expected):
         _state(control, config=config), ChargerPrefs(max_power=prefs), "max"
     )
     assert payload["max_power"] == expected
+
+
+@pytest.mark.parametrize("config", [{}, {"max_mode_limit": 22}])
+def test_max_mode_never_guesses_a_power(config):
+    with pytest.raises(HomeAssistantError, match="Max power"):
+        build_charger_control(
+            _state({"mode": "invalid"}, config=config), ChargerPrefs(), "max"
+        )
+
+
+def test_switching_on_never_guesses_a_mode():
+    with pytest.raises(HomeAssistantError, match="Select a mode"):
+        resume_mode(_state({"mode": "invalid"}), ChargerPrefs())
+    default = _state({"mode": "invalid"}, config={"default_mode": "turbo"})
+    assert resume_mode(default, ChargerPrefs()) == "turbo"
 
 
 def test_block_mode_requires_energy():

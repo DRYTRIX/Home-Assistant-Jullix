@@ -47,9 +47,9 @@ Metering entities use **hardcoded names** (`Meter {id}`) rather than `translatio
 
 Jullix chargers have no separate on/off setting: charging runs while a mode is active.
 
-- **Switch** — off stops charging. On resumes the last used mode, or the charger's default mode.
+- **Switch** — off stops charging. On resumes the last used mode, or the charger's default mode. When neither is known, it asks you to select a mode.
 - **Mode** — selecting a mode starts charging in it. While charging is off, the select shows the mode that switching on would use.
-- **Max power** — only used by *Max* mode.
+- **Max power** — only used by *Max* mode, which needs it: set it once if Jullix has no default for the charger.
 - **Energy to charge** — required by *Block* mode.
 - **Car** — the car the session is assigned to. Created when cars are linked to the charger in Jullix.
 

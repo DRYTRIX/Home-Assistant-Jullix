@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Home Assistant asks for a new token when Jullix rejects the current one. The login flow never started, and it checked the old token again instead of showing the form. The custom repair for this, which did nothing, is gone.
 - The API token is hidden while you type it.
 - `set_charger_control` does nothing but return an error when the **Charger controls** option is off. It used to keep working.
+- The integration never picks a charging power or mode itself. Max mode used 11 kW and switching on used Eco when nothing was known; both now ask you to choose.
 
 ### Changed
 
