@@ -1,4 +1,4 @@
-"""Anonymous install census client (schema 3; on by default, opt-out).
+"""Anonymous install census client (schema 3; opt-in).
 
 Posts a fixed privacy-safe JSON payload to the shared DryTrix census receiver
 (same URL as TimeTracker). Nothing is sent when the option is off, except one
@@ -473,6 +473,15 @@ async def async_sync_census(hass: HomeAssistant) -> None:
         if client.enabled:
             # One best-effort goodbye, whether or not it arrives.
             await client.async_send_goodbye()
+            await client.async_set_enabled(False)
+
+
+async def async_forget_consent(hass: HomeAssistant) -> None:
+    """Stop without a goodbye: nobody agreed to share when it was on by default."""
+    async with _census_lock(hass):
+        client = await async_get_census_client(hass)
+        if not census_opted_in(list(hass.config_entries.async_entries(DOMAIN))):
+            client.stop_interval()
             await client.async_set_enabled(False)
 
 

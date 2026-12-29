@@ -23,6 +23,7 @@ from .const import (
     DEFAULT_UPDATE_INTERVAL,
     DOMAIN,
     OPTION_ENABLE_ADAPTIVE_POLLING,
+    OPTION_ENABLE_CENSUS,
     OPTION_ENABLE_CHARGER_SESSION,
     OPTION_ENABLE_COST,
     OPTION_ENABLE_EVENTS,
@@ -147,6 +148,24 @@ def _remove_obsolete_entities(hass: HomeAssistant, install_ids: list[str]) -> No
         )
         if entity_id:
             registry.async_remove(entity_id)
+
+
+async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+    """1.2: usage statistics are opt-in, so the old default of on no longer counts."""
+    if entry.version > 1:
+        return False
+    if entry.minor_version < 2:
+        # All entries at once: one that is set up first must not still see another on.
+        for other in hass.config_entries.async_entries(DOMAIN):
+            if other.minor_version < 2:
+                hass.config_entries.async_update_entry(
+                    other, options={**other.options, OPTION_ENABLE_CENSUS: False}
+                )
+        from .census import async_forget_consent
+
+        await async_forget_consent(hass)
+        hass.config_entries.async_update_entry(entry, minor_version=2)
+    return True
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:

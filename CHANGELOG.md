@@ -13,6 +13,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Home Assistant asks for a new token when Jullix rejects the current one. The login flow never started, and it checked the old token again instead of showing the form. The custom repair for this, which did nothing, is gone.
 - The API token is hidden while you type it.
 
+### Changed
+
+- **Usage statistics are opt-in.** They are off unless you turn them on, during setup or in the options. The update turns them off for existing installations too, because they used to be on by default. Turn them on again if you want to share them.
+
 ## [1.15.1] - 2026-12-26
 
 ### Fixed

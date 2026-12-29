@@ -340,7 +340,7 @@ async def test_step_local_skip_creates_entry_with_title():
     assert call_args["options"][OPTION_SCAN_INTERVAL] == 60
     assert call_args["options"][OPTION_ENABLE_INSIGHTS] is True
     assert call_args["options"][OPTION_ENABLE_EVENTS] is True
-    assert call_args["options"][OPTION_ENABLE_CENSUS] is True
+    assert call_args["options"][OPTION_ENABLE_CENSUS] is False
 
 
 @pytest.mark.asyncio
@@ -354,6 +354,7 @@ async def test_step_local_connection_failed_shows_error():
     ) as mock_local_class:
         mock_client = MagicMock()
         mock_client.test_connection = AsyncMock(side_effect=ConnectionError("refused"))
+        mock_client.close = AsyncMock()
         mock_local_class.return_value = mock_client
         await flow.async_step_local({CONF_LOCAL_HOST: "jullix.local"})
     flow.async_show_form.assert_called_once()
@@ -373,6 +374,7 @@ async def test_step_local_connection_ok_creates_entry_with_local():
     ) as mock_local_class:
         mock_client = MagicMock()
         mock_client.test_connection = AsyncMock(return_value=True)
+        mock_client.close = AsyncMock()
         mock_local_class.return_value = mock_client
         await flow.async_step_local({CONF_LOCAL_HOST: "jullix.local"})
     flow.async_create_entry.assert_called_once()
@@ -566,3 +568,15 @@ async def test_token_is_hidden_while_typing(step):
     await getattr(flow, f"async_step_{step}")()
     schema = flow.async_show_form.call_args[1]["data_schema"].schema
     assert schema[CONF_API_TOKEN].config["type"] == "password"
+
+
+@pytest.mark.asyncio
+async def test_sharing_statistics_is_a_choice_during_setup():
+    flow = _make_flow()
+    flow._config = {CONF_API_TOKEN: "token", CONF_INSTALL_IDS: ["i1"]}
+    await flow.async_step_local()
+    schema = flow.async_show_form.call_args[1]["data_schema"]
+    assert schema({}) == {CONF_LOCAL_HOST: "", OPTION_ENABLE_CENSUS: False}
+    await flow.async_step_local({CONF_LOCAL_HOST: "", OPTION_ENABLE_CENSUS: True})
+    options = flow.async_create_entry.call_args[1]["options"]
+    assert options[OPTION_ENABLE_CENSUS] is True

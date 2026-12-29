@@ -1,6 +1,6 @@
 # Privacy and install census
 
-Jullix can optionally share an **anonymous install census** so maintainers can see rough active-install counts, version mix, and which features people enable. Sharing is **on by default**; turn off **Share anonymous usage statistics** in the integration options to opt out.
+Jullix can optionally share an **anonymous install census** so maintainers can see rough active-install counts, version mix, and which features people enable. Sharing is **off by default**. Nothing is sent unless you turn on **Share anonymous usage statistics**, during setup or later in the integration options. Until version 1.15 it was on by default; the update to 1.16 turns it off for everyone, without sending anything.
 
 ## Endpoint
 
@@ -39,6 +39,6 @@ Fixed JSON (`schema_version` 3, `app: jullix`), for example:
 
 ## How to enable or disable
 
-**Settings → Devices & services → Jullix → Configure → Share anonymous usage statistics.**
+In the last step of the setup, or later under **Settings → Devices & services → Jullix → Configure → Share anonymous usage statistics**.
 
 Turning it off, or deleting the integration, sends one best-effort `goodbye` and stops further pings.

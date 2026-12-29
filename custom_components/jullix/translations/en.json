@@ -25,13 +25,15 @@
         }
       },
       "local": {
-        "title": "Jullix-Direct (optional)",
+        "title": "Optional settings",
         "description": "If you have a local Jullix device on your network, you can add it for faster updates merged with cloud data. Leave the field empty to skip—cloud-only works fine.",
         "data": {
-          "local_host": "Local hostname or IP"
+          "local_host": "Local hostname or IP",
+          "enable_census": "Share anonymous usage statistics"
         },
         "data_description": {
-          "local_host": "Example: jullix.local or 192.168.1.50. Empty = skip local connection."
+          "local_host": "Example: jullix.local or 192.168.1.50. Empty = skip local connection.",
+          "enable_census": "Sends an anonymous install ping (version, platform, enabled features, coarse site count). The server also notes your country, not your IP address. No tokens, hostnames, or installation IDs. Off unless you turn it on."
         }
       },
       "reauth_confirm": {
@@ -90,7 +92,7 @@
           "enable_adaptive_polling": "Uses a 30s interval while active, otherwise your chosen interval.",
           "enable_charger_session": "Fetches installation charge sessions on extended polls.",
           "enable_session_history": "Keeps the last 50 session records under config storage (optional).",
-          "enable_census": "Sends an anonymous install ping (version, platform, enabled features, coarse site count). The server also notes your country, not your IP address. No tokens, hostnames, or installation IDs. On by default; turn off to opt out."
+          "enable_census": "Sends an anonymous install ping (version, platform, enabled features, coarse site count). The server also notes your country, not your IP address. No tokens, hostnames, or installation IDs. Off unless you turn it on."
         }
       }
     }
