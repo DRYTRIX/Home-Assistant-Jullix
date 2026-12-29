@@ -7,12 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.16.0] - 2026-12-29
+
+Follows the review for the default HACS catalog.
+
 ### Fixed
 
 - A rejected token and a Jullix outage are reported. They used to pass as missing data: entities went unknown while Connection health said `ok`. Entities now keep their last known value, Connection health shows the problem and the log has one warning per outage. Values from a local Jullix-Direct device keep updating.
 - Home Assistant asks for a new token when Jullix rejects the current one. The login flow never started, and it checked the old token again instead of showing the form. The custom repair for this, which did nothing, is gone.
 - The API token is hidden while you type it.
-- `set_charger_control` does nothing but return an error when the **Charger controls** option is off. It used to keep working.
+- `set_charger_control` returns an error when the **Charger controls** option is off. It used to keep working.
 - The integration never picks a charging power or mode itself. Max mode used 11 kW and switching on used Eco when nothing was known; both now ask you to choose.
 - **Download diagnostics** is available. It was documented, but Home Assistant could not find it. Installation and device names are left out.
 
