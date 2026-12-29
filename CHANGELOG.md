@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The API token is hidden while you type it.
 - `set_charger_control` does nothing but return an error when the **Charger controls** option is off. It used to keep working.
 - The integration never picks a charging power or mode itself. Max mode used 11 kW and switching on used Eco when nothing was known; both now ask you to choose.
+- **Download diagnostics** is available. It was documented, but Home Assistant could not find it. Installation and device names are left out.
 
 ### Changed
 
