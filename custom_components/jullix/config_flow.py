@@ -160,7 +160,7 @@ def _default_options() -> dict[str, Any]:
         OPTION_ENABLE_ADAPTIVE_POLLING: False,
         OPTION_ENABLE_CHARGER_SESSION: True,
         OPTION_ENABLE_SESSION_HISTORY: False,
-        OPTION_ENABLE_CENSUS: True,
+        OPTION_ENABLE_CENSUS: False,
     }
 
 
@@ -168,6 +168,7 @@ class JullixConfigFlow(ConfigFlow, domain=DOMAIN):
     """Handle a config flow for Jullix."""
 
     VERSION = 1
+    MINOR_VERSION = 2
 
     @staticmethod
     @callback
@@ -343,82 +344,62 @@ class JullixConfigFlow(ConfigFlow, domain=DOMAIN):
     async def async_step_local(
         self, user_input: dict[str, Any] | None = None
     ) -> FlowResult:
-        """Optional: configure local Jullix-Direct host."""
+        """Optional: local Jullix-Direct host and the usage statistics."""
         if user_input is not None and CONF_INSTALL_IDS in user_input:
             self._config = user_input
-            return self.async_show_form(
-                step_id="local",
-                data_schema=vol.Schema(
-                    {
-                        vol.Optional(
-                            CONF_LOCAL_HOST,
-                            default=(self._discovered_host or ""),
-                        ): str,
-                    }
-                ),
-            )
+            user_input = None
+        if user_input is None:
+            return self._show_local_form(self._discovered_host or "")
 
-        if user_input is not None:
-            data = {**self._config, **user_input}
-            local_host = (user_input.get(CONF_LOCAL_HOST) or "").strip()
-            title = _build_entry_title(
-                data[CONF_INSTALL_IDS], self._installations
-            )
-            install_ids = data[CONF_INSTALL_IDS]
+        local_host = (user_input.get(CONF_LOCAL_HOST) or "").strip()
+        share = bool(user_input.get(OPTION_ENABLE_CENSUS, False))
+        install_ids = self._config[CONF_INSTALL_IDS]
 
-            await self.async_set_unique_id(entry_unique_id(install_ids))
-            self._abort_if_unique_id_configured()
-            if install_ids_already_configured(self.hass, install_ids):
-                return self.async_abort(reason="already_configured")
+        await self.async_set_unique_id(entry_unique_id(install_ids))
+        self._abort_if_unique_id_configured()
+        if install_ids_already_configured(self.hass, install_ids):
+            return self.async_abort(reason="already_configured")
 
-            if not local_host:
-                return self.async_create_entry(
-                    title=title,
-                    data={
-                        CONF_API_TOKEN: data[CONF_API_TOKEN],
-                        CONF_INSTALL_IDS: install_ids,
-                        CONF_LOCAL_HOST: None,
-                    },
-                    options=_default_options(),
-                )
+        if local_host:
+            from .local_client import JullixLocalClient
 
+            client = JullixLocalClient(local_host)
             try:
-                from .local_client import JullixLocalClient
-
-                client = JullixLocalClient(local_host)
                 await client.test_connection()
             except Exception as exc:
                 _LOGGER.debug("Local connection test failed: %s", exc)
-                return self.async_show_form(
-                    step_id="local",
-                    data_schema=vol.Schema(
-                        {
-                            vol.Optional(CONF_LOCAL_HOST, default=local_host): str,
-                        }
-                    ),
-                    errors={"base": "local_connection_failed"},
+                return self._show_local_form(
+                    local_host, share, {"base": "local_connection_failed"}
                 )
+            finally:
+                await client.close()
 
-            return self.async_create_entry(
-                title=title,
-                data={
-                    CONF_API_TOKEN: data[CONF_API_TOKEN],
-                    CONF_INSTALL_IDS: install_ids,
-                    CONF_LOCAL_HOST: local_host,
-                },
-                options={**_default_options(), OPTION_USE_LOCAL: True},
-            )
+        return self.async_create_entry(
+            title=_build_entry_title(install_ids, self._installations),
+            data={
+                CONF_API_TOKEN: self._config[CONF_API_TOKEN],
+                CONF_INSTALL_IDS: install_ids,
+                CONF_LOCAL_HOST: local_host or None,
+            },
+            options={
+                **_default_options(),
+                OPTION_USE_LOCAL: bool(local_host),
+                OPTION_ENABLE_CENSUS: share,
+            },
+        )
 
+    def _show_local_form(
+        self, host: str, share: bool = False, errors: dict[str, str] | None = None
+    ) -> FlowResult:
         return self.async_show_form(
             step_id="local",
             data_schema=vol.Schema(
                 {
-                    vol.Optional(
-                        CONF_LOCAL_HOST,
-                        default=(self._discovered_host or ""),
-                    ): str,
+                    vol.Optional(CONF_LOCAL_HOST, default=host): str,
+                    vol.Required(OPTION_ENABLE_CENSUS, default=share): bool,
                 }
             ),
+            errors=errors or {},
         )
 
     async def async_step_reauth(self, entry_data: Mapping[str, Any]) -> FlowResult:
@@ -517,7 +498,7 @@ class JullixOptionsFlowHandler(OptionsFlow):
                     ): bool,
                     vol.Required(
                         OPTION_ENABLE_CENSUS,
-                        default=options.get(OPTION_ENABLE_CENSUS, True),
+                        default=options.get(OPTION_ENABLE_CENSUS, False),
                     ): bool,
                 }
             ),

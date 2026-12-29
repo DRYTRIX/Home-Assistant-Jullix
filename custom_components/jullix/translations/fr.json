@@ -25,13 +25,15 @@
         }
       },
       "local": {
-        "title": "Jullix-Direct (facultatif)",
+        "title": "Réglages facultatifs",
         "description": "Si vous avez un appareil Jullix sur votre réseau local, vous pouvez l'ajouter pour des mises à jour plus rapides, fusionnées avec les données du cloud. Laissez le champ vide pour ignorer cette étape ; le cloud seul fonctionne très bien.",
         "data": {
-          "local_host": "Nom d'hôte local ou adresse IP"
+          "local_host": "Nom d'hôte local ou adresse IP",
+          "enable_census": "Partager des statistiques d'utilisation anonymes"
         },
         "data_description": {
-          "local_host": "Exemple : jullix.local ou 192.168.1.50. Vide = pas de connexion locale."
+          "local_host": "Exemple : jullix.local ou 192.168.1.50. Vide = pas de connexion locale.",
+          "enable_census": "Envoie un signal anonyme (version, plateforme, fonctions actives, nombre approximatif de sites). Le serveur note aussi votre pays, pas votre adresse IP. Aucun jeton, nom d'hôte ou ID d'installation. Désactivé, sauf si vous l'activez."
         }
       },
       "reauth_confirm": {
@@ -90,7 +92,7 @@
           "enable_adaptive_polling": "Utilise un intervalle de 30 s en cas d'activité, sinon l'intervalle choisi.",
           "enable_charger_session": "Récupère les sessions de charge de l'installation lors des actualisations étendues.",
           "enable_session_history": "Conserve les 50 dernières sessions dans le stockage de configuration (facultatif).",
-          "enable_census": "Envoie un signal anonyme (version, plateforme, fonctions actives, nombre approximatif de sites). Le serveur note aussi votre pays, pas votre adresse IP. Aucun jeton, nom d'hôte ou ID d'installation. Activé par défaut ; désactivez pour ne pas participer."
+          "enable_census": "Envoie un signal anonyme (version, plateforme, fonctions actives, nombre approximatif de sites). Le serveur note aussi votre pays, pas votre adresse IP. Aucun jeton, nom d'hôte ou ID d'installation. Désactivé, sauf si vous l'activez."
         }
       }
     }

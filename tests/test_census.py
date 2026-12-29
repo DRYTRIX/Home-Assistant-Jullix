@@ -341,3 +341,32 @@ def test_locale(language, expected):
 
     hass = SimpleNamespace(config=SimpleNamespace(language=language))
     assert _normalize_locale(hass) == expected
+
+
+@pytest.mark.asyncio
+async def test_update_turns_sharing_off_without_sending(census):
+    from custom_components.jullix import async_migrate_entry
+
+    def update(entry, **changes):
+        for key, value in changes.items():
+            setattr(entry, key, value)
+
+    census.hass.config_entries.async_update_entry = update
+    entries = [census.entry("a", True), census.entry("b", True)]
+    for entry in entries:
+        entry.version, entry.minor_version = 1, 1
+    await census.reload()
+    census.events.clear()
+    census.hass.data = {}
+
+    assert await async_migrate_entry(census.hass, entries[0])
+    await census.reload()  # "a" is set up before "b" is migrated
+    assert await async_migrate_entry(census.hass, entries[1])
+    await census.reload()
+    assert census.events == []
+    assert [e.options[OPTION_ENABLE_CENSUS] for e in entries] == [False, False]
+
+    entries[0].options = {OPTION_ENABLE_CENSUS: True}
+    assert await async_migrate_entry(census.hass, entries[0])  # nothing left to do
+    await census.reload()
+    assert census.events == ["heartbeat"]
