@@ -7,7 +7,7 @@ Use this checklist when submitting [Home-Assistant-Jullix](https://github.com/DR
 These are enforced by GitHub Actions and the `hacs/default` PR checks:
 
 - [x] Public GitHub repository with a clear **Description** and **Topics** (`home-assistant`, `hacs`, `integration`, `jullix`, `energy`) — see [.github/REPO_SETUP.md](../.github/REPO_SETUP.md)
-- [x] Valid [`hacs.json`](../hacs.json) (`category`: integration, `filename`: `jullix`)
+- [x] Valid [`hacs.json`](../hacs.json) (no `filename`: the integration is not a single file)
 - [x] Integration under `custom_components/jullix/` with [`manifest.json`](../custom_components/jullix/manifest.json)
 - [x] HACS validation workflow ([`.github/workflows/validate.yml`](../.github/workflows/validate.yml))
 - [x] Hassfest workflow ([`.github/workflows/hassfest.yaml`](../.github/workflows/hassfest.yaml))
