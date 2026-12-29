@@ -557,3 +557,12 @@ async def test_reauth_shows_an_empty_form_and_stores_the_new_token():
     flow.async_update_reload_and_abort.assert_called_once_with(
         entry, data={CONF_API_TOKEN: "new", CONF_INSTALL_IDS: ["1"]}
     )
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("step", ["user", "reauth_confirm"])
+async def test_token_is_hidden_while_typing(step):
+    flow = _make_flow()
+    await getattr(flow, f"async_step_{step}")()
+    schema = flow.async_show_form.call_args[1]["data_schema"].schema
+    assert schema[CONF_API_TOKEN].config["type"] == "password"

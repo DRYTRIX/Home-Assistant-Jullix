@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - A rejected token and a Jullix outage are reported. They used to pass as missing data: entities went unknown while Connection health said `ok`. Entities now keep their last known value, Connection health shows the problem and the log has one warning per outage. Values from a local Jullix-Direct device keep updating.
 - Home Assistant asks for a new token when Jullix rejects the current one. The login flow never started, and it checked the old token again instead of showing the form. The custom repair for this, which did nothing, is gone.
+- The API token is hidden while you type it.
 
 ## [1.15.1] - 2026-12-26
 
