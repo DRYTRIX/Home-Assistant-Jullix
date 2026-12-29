@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- A rejected token and a Jullix outage are reported. They used to pass as missing data: entities went unknown while Connection health said `ok`. Entities now keep their last known value, Connection health shows the problem and the log has one warning per outage. Values from a local Jullix-Direct device keep updating.
+
 ## [1.15.1] - 2026-12-26
 
 ### Fixed

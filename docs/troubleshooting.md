@@ -27,7 +27,7 @@ This guide maps common problems to causes and fixes. Error strings below match t
 
 - Open **Settings → System → Logs** and filter for `jullix`.
 - **Auth errors** may trigger the repair / reauth flow; fix the token first.
-- After repeated failures, some entities may show as unavailable until the next successful poll.
+- When Jullix cannot be reached, entities keep their last known value and **Connection health** shows `degraded` (`auth_error` when the token is rejected). Values from a local Jullix-Direct device keep updating.
 
 ## Account and setup flow
 
