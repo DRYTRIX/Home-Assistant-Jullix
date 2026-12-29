@@ -533,3 +533,27 @@ async def test_validate_token_empty_raises_flow_error():
         with pytest.raises(FlowTokenError) as exc_info:
             await _validate_token(MagicMock(), "token")
         assert exc_info.value.key == "no_installations"
+
+
+@pytest.mark.asyncio
+async def test_reauth_shows_an_empty_form_and_stores_the_new_token():
+    flow = _make_flow()
+    entry = MagicMock(data={CONF_API_TOKEN: "old", CONF_INSTALL_IDS: ["1"]})
+    flow._get_reauth_entry = MagicMock(return_value=entry)
+    flow.async_update_reload_and_abort = MagicMock(return_value={"type": "abort"})
+    with patch(
+        "custom_components.jullix.config_flow._validate_token", new_callable=AsyncMock
+    ) as validate:
+        await flow.async_step_reauth(entry.data)
+        validate.assert_not_awaited()
+        assert flow.async_show_form.call_args[1]["step_id"] == "reauth_confirm"
+
+        validate.side_effect = FlowTokenError("invalid_auth")
+        await flow.async_step_reauth_confirm({CONF_API_TOKEN: "bad"})
+        assert flow.async_show_form.call_args[1]["errors"] == {"base": "invalid_auth"}
+
+        validate.side_effect = None
+        await flow.async_step_reauth_confirm({CONF_API_TOKEN: " new "})
+    flow.async_update_reload_and_abort.assert_called_once_with(
+        entry, data={CONF_API_TOKEN: "new", CONF_INSTALL_IDS: ["1"]}
+    )

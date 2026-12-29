@@ -34,7 +34,7 @@
           "local_host": "Exemple : jullix.local ou 192.168.1.50. Vide = pas de connexion locale."
         }
       },
-      "reauth": {
+      "reauth_confirm": {
         "title": "Mettre à jour le jeton API",
         "description": "Votre jeton API Jullix est invalide ou expiré. Créez un nouveau jeton dans Mijn Jullix → Profiel → API-tokens et collez-le ci-dessous.",
         "data": {
@@ -543,10 +543,6 @@
     }
   },
   "issues": {
-    "auth_failed": {
-      "title": "Jeton API Jullix invalide ou expiré",
-      "description": "Échec de l'authentification pour l'installation ou les installations : {installations}. Mettez à jour votre jeton API pour rétablir les données du cloud."
-    },
     "api_failure": {
       "title": "Échec des mises à jour de l'API Jullix",
       "description": "Échecs répétés de mise à jour pour l'installation ou les installations : {installations}. L'intégration affiche les dernières données valides connues."

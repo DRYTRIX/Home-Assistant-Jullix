@@ -174,6 +174,9 @@ if not _HA_AVAILABLE and "homeassistant" not in sys.modules:
         (Exception,),
         {},
     )
+    ha_mock.exceptions.ConfigEntryAuthFailed = type(
+        "ConfigEntryAuthFailed", (Exception,), {}
+    )
     sys.modules["homeassistant"] = ha_mock
     sys.modules["homeassistant.config_entries"] = ha_mock.config_entries
     sys.modules["homeassistant.const"] = ha_mock.const

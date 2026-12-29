@@ -34,7 +34,7 @@
           "local_host": "Voorbeeld: jullix.local of 192.168.1.50. Leeg = lokale verbinding overslaan."
         }
       },
-      "reauth": {
+      "reauth_confirm": {
         "title": "API-token vernieuwen",
         "description": "Je Jullix-API-token is ongeldig of verlopen. Maak een nieuw token aan in Mijn Jullix → Profiel → API-tokens en plak het hieronder.",
         "data": {
@@ -543,10 +543,6 @@
     }
   },
   "issues": {
-    "auth_failed": {
-      "title": "Jullix-API-token ongeldig of verlopen",
-      "description": "Aanmelden mislukt voor installatie(s): {installations}. Vernieuw je API-token om de cloudgegevens te herstellen."
-    },
     "api_failure": {
       "title": "Updates van de Jullix-API mislukken",
       "description": "Herhaaldelijk mislukte updates voor installatie(s): {installations}. De integratie toont de laatst bekende goede gegevens."

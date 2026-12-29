@@ -34,7 +34,7 @@
           "local_host": "Example: jullix.local or 192.168.1.50. Empty = skip local connection."
         }
       },
-      "reauth": {
+      "reauth_confirm": {
         "title": "Update API token",
         "description": "Your Jullix API token is invalid or expired. Create a new token in Mijn Jullix → Profiel → API-tokens and paste it below.",
         "data": {
@@ -369,10 +369,6 @@
     }
   },
   "issues": {
-    "auth_failed": {
-      "title": "Jullix API token invalid or expired",
-      "description": "Authentication failed for installation(s): {installations}. Update your API token to restore cloud data."
-    },
     "api_failure": {
       "title": "Jullix API updates failing",
       "description": "Repeated update failures for installation(s): {installations}. The integration is showing the last known good data."
