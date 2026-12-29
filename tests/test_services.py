@@ -50,6 +50,7 @@ async def test_set_charger_control_calls_api_and_refreshes(hass_with_jullix):
         "installation_id": "inst-1",
         "charger_mac": "AA:BB:CC",
         "enabled": True,
+        "mode": "eco",
     }
     api = hass_with_jullix.data[DOMAIN]["entry-1"]["api_client"]
     coord = hass_with_jullix.data[DOMAIN]["entry-1"]["coordinator"]
@@ -109,7 +110,7 @@ async def test_set_charger_control_invalid_mac_raises_clear_error(hass_with_jull
     call.data = {
         "installation_id": "inst-1",
         "charger_mac": "d0:9f:d9:10:00:90",
-        "enabled": True,
+        "mode": "eco",
     }
     api = hass_with_jullix.data[DOMAIN]["entry-1"]["api_client"]
     api.set_charger_control = AsyncMock(

@@ -22,8 +22,6 @@ CHARGER_MODES = ["eco", "turbo", "max", "block"]
 CHARGER_MODE_OFF = "invalid"
 # Numeric modes reported by the local /api/ems/charger endpoint.
 _NUMERIC_MODES = [CHARGER_MODE_OFF, *CHARGER_MODES]
-_FALLBACK_MODE = "eco"
-_FALLBACK_MAX_POWER_KW = 11.0
 
 PLUG_OFF = 0
 PLUG_ON = 1
@@ -98,11 +96,8 @@ class ChargerState:
 
     @property
     def default_max_power(self) -> float | None:
-        for key in ("default_max_mode_power", "max_mode_limit"):
-            val = safe_float(self.config.get(key))
-            if val:
-                return val
-        return None
+        """Power chosen in Jullix. ``max_mode_limit`` is only a limit, not a choice."""
+        return safe_float(self.config.get("default_max_mode_power")) or None
 
 
 def charger_state(snap: JullixInstallationSnapshot | None, mac: str) -> ChargerState:
@@ -168,7 +163,13 @@ def _by_mac(source: dict[str, Any], want: str) -> Any:
 
 def resume_mode(state: ChargerState, prefs: ChargerPrefs) -> str:
     """Mode to use when charging is switched on without naming one."""
-    return state.active_mode or prefs.mode or state.default_mode or _FALLBACK_MODE
+    mode = state.active_mode or prefs.mode or state.default_mode
+    if mode is None:
+        raise HomeAssistantError(
+            "No charging mode is known for this charger yet. Select a mode on the "
+            "charger, or pass one, to start charging."
+        )
+    return mode
 
 
 def build_charger_control(
@@ -196,8 +197,12 @@ def build_charger_control(
             prefs.max_power
             or (state.max_power if state.active_mode == "max" else None)
             or state.default_max_power
-            or _FALLBACK_MAX_POWER_KW
         )
+        if not power:
+            raise HomeAssistantError(
+                "Max mode needs a charging power. Set 'Max power' on the charger "
+                "first, or pass max_power."
+            )
 
     energy = energy_to_charge
     if mode == "block":
